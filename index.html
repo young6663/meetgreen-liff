@@ -66,6 +66,7 @@ button:focus,input:focus,select:focus,textarea:focus{outline:4px solid #ffb300;o
     <label for="otherDate">其他日期（今天起 60 天內）</label>
     <input type="date" id="otherDate">
     <button type="button" class="secondary" id="dOther">查這個日期的時段</button>
+    <button type="button" class="secondary" id="toMine">查看或取消我代約的預約</button>
   </section>
 
   <section id="s-times" hidden>
@@ -103,18 +104,45 @@ button:focus,input:focus,select:focus,textarea:focus{outline:4px solid #ffb300;o
     <button type="button" class="secondary" id="closeBtn">關閉</button>
     <button type="button" class="secondary" id="resultBack" hidden>返回修改</button>
   </section>
+
+  <section id="s-mine" hidden>
+    <h2 tabindex="-1" id="h-mine">我代約的預約</h2>
+    <p id="mineEmpty" hidden></p>
+    <div id="mineList"></div>
+    <button type="button" class="secondary" id="mineBack">返回幫客人預約</button>
+  </section>
+
+  <section id="s-cancel" hidden>
+    <h2 tabindex="-1" id="h-cancel">確認取消預約</h2>
+    <p class="card" id="cancelText"></p>
+    <button type="button" id="doCancel">確認取消</button>
+    <button type="button" class="secondary" id="cancelBack">不要取消，返回</button>
+  </section>
+
+  <section id="s-cresult" hidden>
+    <h2 tabindex="-1" id="h-cresult"></h2>
+    <p class="card" id="cresultText"></p>
+    <button type="button" id="cToMine">回到我代約的預約</button>
+    <button type="button" class="secondary" id="cClose">關閉</button>
+  </section>
 </main>
 
 <script>
-const APP_VERSION = 'v1.2';
+const APP_VERSION = 'v1.3';
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
 
 const DEMO = /[?&]demo=1(&|$)/.test(location.search);
 const WD = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const $ = function (id) { return document.getElementById(id); };
-const STEPS = ['loading','fatal','date','times','client','confirm','result'];
-const st = { idToken:'', init:null, date:'', event:null, time:'', phone:'', name:'', note:'', requestId:'', busy:false };
+const STEPS = ['loading','fatal','date','times','client','confirm','result','mine','cancel','cresult'];
+const VIEW_MINE = (function () {
+  try {
+    const q = new URLSearchParams(location.search);
+    return q.get('view') === 'mine' || /(^|[?&])view=mine(&|$)/.test(q.get('liff.state') || '');
+  } catch (e) { return false; }
+})();
+const st = { idToken:'', init:null, date:'', event:null, time:'', phone:'', name:'', note:'', requestId:'', busy:false, cancelItem:null, cancelReq:'' };
 
 $('ver').textContent = APP_VERSION;
 if (DEMO) { $('demoBar').hidden = false; }
@@ -133,7 +161,7 @@ function announce(msg) {                                                        
   liveTimer = setTimeout(function () { l.textContent = ''; }, 3000);
 }
 function fatal(msg) { $('fatalMsg').textContent = msg; show('fatal'); }
-function setBusy(b) { st.busy = b; ['doBook','toConfirm','dOther','d0','d1','d2'].forEach(function (id) { $(id).disabled = b; }); }
+function setBusy(b) { st.busy = b; ['doBook','toConfirm','dOther','d0','d1','d2','toMine','doCancel'].forEach(function (id) { $(id).disabled = b; }); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function parseYmd(s) { const p = s.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0); }
@@ -163,6 +191,14 @@ async function api(payload) {
     return { ok:false, net:true, msg:'連線失敗或太久沒有回應，請檢查網路後再試一次。' };
   } finally { clearTimeout(timer); }
 }
+let demoMine = [];
+if (DEMO) {
+  const t0 = ymd(new Date());
+  demoMine = [
+    { id:'9001', dateText:dateText(addDays(t0, 3)), time:'14:00', eventName:'綠境經絡深層' },
+    { id:'9002', dateText:dateText(addDays(t0, 5)), time:'19:30', eventName:'暖心舒壓' }
+  ];
+}
 function demoApi(p) {
   return new Promise(function (resolve) {
     setTimeout(function () {
@@ -170,6 +206,13 @@ function demoApi(p) {
       if (p.action === 'init') {
         resolve({ ok:true, data:{ name:'示範按摩師', today:today, maxDate:addDays(today, 60), defaultEventId:'1',
           events:[{ id:'1', name:'綠境經絡深層', dur:90 }, { id:'2', name:'暖心舒壓', dur:60 }] } });
+      } else if (p.action === 'mine') {
+        resolve({ ok:true, list: demoMine.slice() });
+      } else if (p.action === 'cancel') {
+        const hit = demoMine.filter(function (x) { return x.id === p.bookingId; })[0];
+        if (!hit) { resolve({ ok:false, msg:'找不到這筆預約，或這筆不是你代約的。' }); return; }
+        demoMine = demoMine.filter(function (x) { return x.id !== p.bookingId; });
+        resolve({ ok:true, result:{ id:hit.id, dateText:hit.dateText, time:hit.time, eventName:hit.eventName } });
       } else if (p.action === 'slots') {
         resolve({ ok:true, times: p.date === addDays(today, 2) ? [] : ['14:00','15:30','17:00','19:30'] });
       } else {
@@ -215,7 +258,7 @@ async function start() {
     $(x[0]).textContent = x[1] + ' ' + dateText(addDays(t, x[2])); $(x[0]).dataset.date = addDays(t, x[2]);
   });
   $('otherDate').min = t; $('otherDate').max = st.init.maxDate;
-  show('date');
+  if (VIEW_MINE) { loadMine(); } else { show('date'); }
 }
 
 // ---------- 步驟 ----------
@@ -275,6 +318,57 @@ async function doBook() {
   $('again').hidden = false; $('closeBtn').hidden = false; $('resultBack').hidden = true;
   show('result');
 }
+// ---------- 取消代約 ----------
+async function loadMine() {
+  if (st.busy) { return; }
+  setBusy(true);
+  const r = await api({ action:'mine' });
+  setBusy(false);
+  const box = $('mineList'); box.textContent = '';
+  const empty = $('mineEmpty');
+  if (!r.ok) {
+    empty.textContent = r.msg || '查詢失敗，請返回再試一次。'; empty.hidden = false;
+  } else {
+    const list = r.list || [];
+    list.forEach(function (x) {
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，預約編號 ' + x.id + '，取消這筆';
+      b.addEventListener('click', function () { askCancel(x); });
+      box.appendChild(b);
+    });
+    empty.textContent = '目前沒有你代約、還沒到的預約。'; empty.hidden = list.length > 0;
+  }
+  show('mine');
+}
+function askCancel(x) {
+  if (st.busy) { return; }
+  st.cancelItem = x; st.cancelReq = newRequestId();
+  $('cancelText').textContent = '確定要取消：' + x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，預約編號 ' + x.id +
+    ' 嗎？取消後時段會重新開放給客人預約。';
+  show('cancel');
+}
+async function doCancel() {
+  if (st.busy || !st.cancelItem) { return; }
+  setBusy(true); clearErr();
+  const r = await api({ action:'cancel', bookingId:st.cancelItem.id, requestId:st.cancelReq });
+  setBusy(false);
+  if (!r.ok) {
+    if (r.net) {
+      $('h-cresult').textContent = '不確定有沒有取消成功';
+      $('cresultText').textContent = '請返回清單確認，若還在清單上可以再取消一次。';
+    } else {
+      $('h-cresult').textContent = '取消沒有成功';
+      $('cresultText').textContent = r.msg || '取消失敗，請稍後再試。';
+    }
+    $('cClose').hidden = true;
+    return show('cresult');
+  }
+  $('h-cresult').textContent = '已取消預約，編號 ' + r.result.id;
+  $('cresultText').textContent = r.result.dateText + ' ' + r.result.time + ' 開始，' + r.result.eventName + '。';
+  $('cClose').hidden = false;
+  st.cancelItem = null;
+  show('cresult');
+}
 function resetAll() {
   $('phone').value = ''; $('cname').value = ''; $('otherDate').value = '';
   st.date = ''; st.time = ''; st.phone = ''; st.name = ''; st.note = ''; st.requestId = '';
@@ -285,6 +379,15 @@ $('d0').addEventListener('click', function () { pickDate($('d0').dataset.date); 
 $('d1').addEventListener('click', function () { pickDate($('d1').dataset.date); });
 $('d2').addEventListener('click', function () { pickDate($('d2').dataset.date); });
 $('dOther').addEventListener('click', function () { pickDate($('otherDate').value); });
+$('toMine').addEventListener('click', loadMine);
+$('mineBack').addEventListener('click', function () { show('date'); });
+$('cancelBack').addEventListener('click', function () { show('mine'); });
+$('doCancel').addEventListener('click', doCancel);
+$('cToMine').addEventListener('click', loadMine);
+$('cClose').addEventListener('click', function () {
+  if (!DEMO && window.liff && liff.isInClient()) { liff.closeWindow(); }
+  else { $('cresultText').textContent = '示範模式：這裡在 LINE 裡會關閉視窗。'; }
+});
 $('timesBack').addEventListener('click', function () { show('date'); });
 $('clientBack').addEventListener('click', function () { show('times'); });
 $('toConfirm').addEventListener('click', toConfirm);
