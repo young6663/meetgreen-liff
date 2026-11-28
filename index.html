@@ -101,7 +101,7 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
     <input type="text" id="nowName" autocomplete="off" maxlength="30">
     <p id="nowSummary" hidden></p>
     <div id="nowList"></div>
-    <h3 id="nowExtraHead" hidden>沒排班的時間（會幫你開這段班）</h3>
+    <h3 id="nowExtraHead" hidden>原本沒排班的時間（會幫你開這段班）</h3>
     <div id="nowExtra"></div>
     <details id="nowMore" hidden><summary id="nowMoreSum"></summary><div id="nowLater"></div></details>
     <p id="noNow" hidden>今天沒有可以約的時間了。可以換服務，或按下面「重新查詢時間」；也可以返回首頁，改約其他日期。</p>
@@ -113,7 +113,7 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
     <h2 tabindex="-1" id="h-times">第二步：選時段</h2>
     <p id="timesInfo"></p>
     <div id="timeList"></div>
-    <h3 id="extraHead" hidden>沒排班的時間（會幫你開這段班）</h3>
+    <h3 id="extraHead" hidden>原本沒排班的時間（會幫你開這段班）</h3>
     <div id="extraList"></div>
     <p id="noTimes" hidden>這天沒有可約時段。請回去換日期或服務。</p>
     <button type="button" class="secondary" id="timesBack">返回，換日期或服務</button>
@@ -174,7 +174,7 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
 </main>
 
 <script>
-const APP_VERSION = 'v1.6';
+const APP_VERSION = 'v1.7';
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
 
@@ -271,7 +271,7 @@ function fillEvents() {
     $('nowEventSel').value = nowDefaultEventId();
   }
   const who = openWho();
-  $('nowExtraHead').textContent = '沒排班的時間（會幫' + who + '開這段班）'; $('extraHead').textContent = '沒排班的時間（會幫' + who + '開這段班）';
+  $('nowExtraHead').textContent = '原本沒排班的時間（會幫' + who + '開這段班）'; $('extraHead').textContent = '原本沒排班的時間（會幫' + who + '開這段班）';
 }
 function targetChanged() {   // 查詢時的對象和現在選的不一致：不送出，回首頁重來
   if (st.dateTarget !== null && st.dateTarget === tid()) { return false; }   // null＝還沒查過時段，也算不一致
@@ -441,7 +441,7 @@ function renderTimes(times, extra) {
   const endOf = function (t) { return addMinText(t, st.event.dur + (Number(st.event.buf) || 0)); };
   extra.forEach(function (t) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary';
-    b.textContent = t + ' 開始，開班到 ' + endOf(t);
+    b.textContent = t + ' 開始，原本沒排班，會幫' + openWho() + '開班到 ' + endOf(t);
     b.addEventListener('click', function () { chooseTime(t, true); });
     xbox.appendChild(b);
   });
@@ -549,7 +549,7 @@ function renderNow(times, extra, nowHm, first) {
   const mk = function (box, list, secondary) {
     list.forEach(function (t) {
       const b = document.createElement('button'); b.type = 'button'; if (secondary) { b.className = 'secondary'; }
-      b.textContent = t + after(hmMin(t) - nowMin) + (secondary ? '，沒排班，會開班到 ' + endOf(t) : '');
+      b.textContent = t + after(hmMin(t) - nowMin) + (secondary ? '，原本沒排班，會幫' + openWho() + '開班到 ' + endOf(t) : '');
       b.addEventListener('click', function () { nowBook(t); });
       box.appendChild(b);
     });
