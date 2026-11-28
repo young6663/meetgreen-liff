@@ -35,6 +35,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 button:focus,input:focus,select:focus,textarea:focus{outline:4px solid #ffb300;outline-offset:2px}
 .err{background:var(--err-bg);color:var(--err-fg);border:2px solid var(--err-fg);border-radius:10px;padding:12px;margin:12px 0;font-weight:bold}
 .card{background:var(--card);border:2px solid var(--border);border-radius:12px;padding:14px;margin:12px 0}
+.target{border:2px solid var(--primary);border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:bold}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 summary{font-size:21px;font-weight:bold;padding:14px 0;min-height:56px;cursor:pointer}
 summary:focus{outline:4px solid #ffb300;outline-offset:2px}
@@ -57,12 +58,21 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
     <p id="fatalMsg"></p>
   </section>
 
-  <section id="s-date" hidden>
-    <h2 tabindex="-1" id="h-date">第一步：選日期</h2>
-    <p class="hint" id="whoHint"></p>
+  <section id="s-home" hidden>
+    <h2 tabindex="-1" id="h-home">首頁：幫客人預約</h2>
+    <p id="whoHint"></p>
+    <div id="targetBox" hidden>
+      <label for="targetSel">幫誰約</label>
+      <select id="targetSel"></select>
+      <p class="target" id="targetHint" hidden></p>
+    </div>
     <button type="button" id="toNow">現場客人，馬上約</button>
-    <p class="hint">客人就在現場或剛來電，要約「現在起、今天還能約」的時間，按這個。</p>
-    <h3>或是約其他日期</h3>
+    <button type="button" id="toPlan">約其他日期</button>
+    <button type="button" class="secondary" id="toMine">查看或取消預約</button>
+  </section>
+
+  <section id="s-date" hidden>
+    <h2 tabindex="-1" id="h-date">約其他日期，選服務和日期</h2>
     <label for="eventSel">服務</label>
     <select id="eventSel"></select>
     <p class="hint">選好服務後，按下面的日期，就會自動查可約時段。</p>
@@ -72,7 +82,7 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
     <label for="otherDate">其他日期（今天起 60 天內）</label>
     <input type="date" id="otherDate">
     <button type="button" class="secondary" id="dOther">查這個日期的時段</button>
-    <button type="button" class="secondary" id="toMine">查看或取消我代約的預約</button>
+    <button type="button" class="secondary" id="dateBack">返回首頁</button>
   </section>
 
   <section id="s-now" hidden>
@@ -87,16 +97,16 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
       <input type="tel" id="ownPhone2" inputmode="numeric" autocomplete="off" maxlength="16">
     </div>
     <label for="nowName">客人稱呼（選填）</label>
-    <p class="hint">例如 王小姐。只會顯示在 LINE 通知和你的代約清單，不會建立客人資料。</p>
+    <p class="hint">例如 王小姐。只會顯示在 LINE 通知和代約清單，不會建立客人資料。</p>
     <input type="text" id="nowName" autocomplete="off" maxlength="30">
     <p id="nowSummary" hidden></p>
     <div id="nowList"></div>
     <h3 id="nowExtraHead" hidden>沒排班的時間（會幫你開這段班）</h3>
     <div id="nowExtra"></div>
     <details id="nowMore" hidden><summary id="nowMoreSum"></summary><div id="nowLater"></div></details>
-    <p id="noNow" hidden>今天沒有可以約的時間了。可以換服務，或按下面「重新查詢時間」；也可以返回，用一般方式選日期和時段。</p>
+    <p id="noNow" hidden>今天沒有可以約的時間了。可以換服務，或按下面「重新查詢時間」；也可以返回首頁，改約其他日期。</p>
     <button type="button" class="secondary" id="nowRefresh">重新查詢時間</button>
-    <button type="button" class="secondary" id="nowBack">返回，約其他日期</button>
+    <button type="button" class="secondary" id="nowBack">返回首頁</button>
   </section>
 
   <section id="s-times" hidden>
@@ -119,7 +129,7 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
       <input type="tel" id="ownPhone1" inputmode="numeric" autocomplete="off" maxlength="16">
     </div>
     <label for="cname">客人稱呼（選填）</label>
-    <p class="hint">例如 王小姐。只會顯示在 LINE 通知和你的代約清單，不會建立客人資料。</p>
+    <p class="hint">例如 王小姐。只會顯示在 LINE 通知和代約清單，不會建立客人資料。</p>
     <input type="text" id="cname" autocomplete="off" maxlength="30">
     <button type="button" id="toConfirm">下一步，確認預約內容</button>
     <button type="button" class="secondary" id="clientBack">返回選時段</button>
@@ -135,17 +145,17 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
   <section id="s-result" hidden>
     <h2 tabindex="-1" id="h-result"></h2>
     <p class="card" id="resultText"></p>
-    <button type="button" class="secondary" id="resultMine" hidden>查看或取消我代約的預約</button>
+    <button type="button" class="secondary" id="resultMine" hidden>查看或取消預約</button>
     <button type="button" id="again">再約一位</button>
     <button type="button" class="secondary" id="closeBtn">關閉</button>
     <button type="button" class="secondary" id="resultBack" hidden>返回修改</button>
   </section>
 
   <section id="s-mine" hidden>
-    <h2 tabindex="-1" id="h-mine">我代約的預約</h2>
+    <h2 tabindex="-1" id="h-mine">查看或取消預約</h2>
     <p id="mineEmpty" hidden></p>
     <div id="mineList"></div>
-    <button type="button" class="secondary" id="mineBack">返回幫客人預約</button>
+    <button type="button" class="secondary" id="mineBack">返回首頁</button>
   </section>
 
   <section id="s-cancel" hidden>
@@ -158,28 +168,30 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
   <section id="s-cresult" hidden>
     <h2 tabindex="-1" id="h-cresult"></h2>
     <p class="card" id="cresultText"></p>
-    <button type="button" id="cToMine">回到我代約的預約</button>
+    <button type="button" id="cToMine">回到查看或取消預約</button>
     <button type="button" class="secondary" id="cClose">關閉</button>
   </section>
 </main>
 
 <script>
-const APP_VERSION = 'v1.5';
+const APP_VERSION = 'v1.6';
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
 
-const DEMO = /[?&]demo=1(&|$)/.test(location.search);
+// 示範模式：網址帶 ?demo=1，或網址 # 後面有 demo（例如本機以 file 方式開啟：index.html#demo）
+const DEMO = /[?&]demo=1(&|$)/.test(location.search) || /(^#|[#&])demo(=1)?(&|$)/.test(location.hash);
 const WD = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const $ = function (id) { return document.getElementById(id); };
-const STEPS = ['loading','fatal','date','now','times','client','confirm','result','mine','cancel','cresult'];
+const STEPS = ['loading','fatal','home','date','now','times','client','confirm','result','mine','cancel','cresult'];
 const VIEW_MINE = (function () {
   try {
     const q = new URLSearchParams(location.search);
     return q.get('view') === 'mine' || /(^|[?&])view=mine(&|$)/.test(q.get('liff.state') || '');
   } catch (e) { return false; }
 })();
-const st = { idToken:'', init:null, date:'', event:null, time:'', name:'', note:'', requestId:'', busy:false, cancelItem:null, cancelReq:'', open:false,
-  mode:'normal', nowDate:'', nowReqKey:'', nowReqId:'', nowAgain:false, nowNet:false };
+// target：null＝約我自己；否則是 {id, name, ready, events, defaultEventId}（幫別人約）。每次打開頁面一律從「我自己」開始，不記上次的對象
+const st = { idToken:'', init:null, target:null, date:'', event:null, time:'', name:'', note:'', requestId:'', busy:false, cancelItem:null, cancelReq:'', open:false,
+  mode:'normal', nowDate:'', nowReqKey:'', nowReqId:'', nowAgain:false, nowNet:false, nowTarget:null, dateTarget:null };   // nowTarget／dateTarget：null＝還沒查過時段；'' ＝查的是自己；其他＝對方 id
 const LAST_EVENT_KEY = 'mgLastProxyEvent';
 
 $('ver').textContent = APP_VERSION;
@@ -201,20 +213,72 @@ function announce(msg) {                                                        
 function fatal(msg) { $('fatalMsg').textContent = msg; show('fatal'); }
 function setBusy(b) {
   st.busy = b;
-  ['doBook','toConfirm','dOther','d0','d1','d2','toMine','doCancel','toNow','nowRefresh'].forEach(function (id) { $(id).disabled = b; });
+  ['doBook','toConfirm','dOther','d0','d1','d2','toMine','doCancel','nowRefresh','targetSel'].forEach(function (id) { $(id).disabled = b; });
+  ['toNow','toPlan'].forEach(function (id) { $(id).disabled = b || !homeBookable(); });
   Array.prototype.forEach.call(document.querySelectorAll('#nowList button, #nowExtra button, #nowLater button'), function (x) { x.disabled = b; });   // 現場一鍵預約：送出中不能重複點
 }
 function hmMin(hm) { const p = String(hm).split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); }
 function lastEventGet() { try { return localStorage.getItem(LAST_EVENT_KEY) || ''; } catch (e) { return ''; } }
 function lastEventSet(id) { try { localStorage.setItem(LAST_EVENT_KEY, String(id)); } catch (e) { /* 沒有儲存空間也沒關係 */ } }
-// 後台沒登記手機的按摩師：第一次代約要填自己的手機（建「某某代約」紀錄用），成功一次後就不再出現
-function ownPhoneShow() { document.querySelectorAll('.ownPhoneBox').forEach(function (b) { b.hidden = !(st.init && st.init.needPhone); }); }
+// 後台沒登記手機的按摩師：第一次「幫自己約」要填自己的手機（建「某某代約」紀錄用），成功一次後就不再出現；幫別人約時一律不顯示
+function ownPhoneShow() { document.querySelectorAll('.ownPhoneBox').forEach(function (b) { b.hidden = !(st.init && st.init.needPhone && !st.target); }); }
 function ownPhoneVal(id) {
-  if (!st.init.needPhone) { return ''; }
+  if (st.target || !st.init.needPhone) { return ''; }
   const d = $(id).value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/\D/g, '');
   return /^09\d{8}$/.test(d) ? d : null;
 }
-function clientText(name) { return st.init.proxyName + (name ? '（' + name + '）' : ''); }
+// ---------- 幫誰約 ----------
+function tid() { return st.target ? st.target.id : ''; }
+function curEvents() { return st.target ? st.target.events : st.init.events; }
+function ttl(selfTitle, helperTitle) { return st.target ? '幫' + st.target.name + '約：' + (helperTitle || selfTitle) : selfTitle; }   // 標題帶出對象
+function proxyNameNow() { return st.target ? st.target.name + '代約' : st.init.proxyName; }
+function clientText(name) {
+  const parts = [];
+  if (st.target) { parts.push(st.init.name + '幫約'); }
+  if (name) { parts.push(name); }
+  return proxyNameNow() + (parts.length ? '（' + parts.join('，') + '）' : '');
+}
+function whoseText() { return st.target ? '排在' + st.target.name + '的班上，' : ''; }
+function openWho() { return st.target ? st.target.name : '你'; }
+function homeBookable() { return !!st.init && curEvents().length > 0 && (!st.target || st.target.ready); }
+function targetHintText() {
+  if (!st.target) { return ''; }
+  if (!st.target.ready) { return st.target.name + '的後台還沒有登記手機，暫時不能幫他約，請告訴店長。'; }
+  if (!st.target.events.length) { return st.target.name + '目前沒有可預約的服務，不能幫他約。'; }
+  return '現在是幫' + st.target.name + '約，預約會排在' + st.target.name + '的班上。';
+}
+function applyTarget(id) {
+  st.target = id ? (st.init.targets.filter(function (x) { return x.id === id; })[0] || null) : null;
+  if (id && !st.target) { $('targetSel').value = ''; }   // 找不到就回到我自己
+  st.nowReqKey = ''; st.nowReqId = ''; st.nowTarget = null; st.dateTarget = null;     // 換對象：不沿用任何舊的查詢結果與重送碼
+  nowClearTimes();
+  ['timeList', 'extraList'].forEach(function (x) { $(x).textContent = ''; });
+  $('cname').value = ''; $('nowName').value = '';
+  fillEvents(); ownPhoneShow();
+  const hint = $('targetHint'), txt = targetHintText();
+  hint.textContent = txt; hint.hidden = !txt;
+  ['toNow', 'toPlan'].forEach(function (x) { $(x).disabled = st.busy || !homeBookable(); });
+  announce(st.target ? txt : '現在是約你自己的班。');
+}
+function fillEvents() {
+  const evs = curEvents();
+  ['eventSel', 'nowEventSel'].forEach(function (id) {
+    const sel = $(id); sel.textContent = '';
+    evs.forEach(function (ev) { const o = document.createElement('option'); o.value = ev.id; o.textContent = ev.name + ' ' + ev.dur + ' 分鐘'; sel.appendChild(o); });
+  });
+  if (evs.length) {
+    $('eventSel').value = st.target ? (st.target.defaultEventId || evs[0].id) : (st.init.defaultEventId || evs[0].id);
+    $('nowEventSel').value = nowDefaultEventId();
+  }
+  const who = openWho();
+  $('nowExtraHead').textContent = '沒排班的時間（會幫' + who + '開這段班）'; $('extraHead').textContent = '沒排班的時間（會幫' + who + '開這段班）';
+}
+function targetChanged() {   // 查詢時的對象和現在選的不一致：不送出，回首頁重來
+  if (st.dateTarget !== null && st.dateTarget === tid()) { return false; }   // null＝還沒查過時段，也算不一致
+  show('home');
+  showErr('幫約對象有改變，請重新選時段。');
+  return true;
+}
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function parseYmd(s) { const p = s.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0); }
@@ -238,39 +302,56 @@ async function api(payload) {
     return { ok:false, net:true, msg:'連線失敗或太久沒有回應，請檢查網路後再試一次。' };
   } finally { clearTimeout(timer); }
 }
+// ---- 示範模式資料：示範帳號「云云」可以幫「椰子」「小花」約（小花只有一種服務），都是假的 ----
 let demoMine = [];
+let demoSeq = 9100;
+const DEMO_EVENTS = [{ id:'1', name:'綠境經絡深層', dur:90, buf:10 }, { id:'2', name:'暖心舒壓', dur:60, buf:5 }];
+const DEMO_TARGETS = { '11':'椰子', '12':'小花' };
 if (DEMO) {
   const t0 = ymd(new Date());
   demoMine = [
-    { id:'9001', dateText:dateText(addDays(t0, 3)), time:'14:00', eventName:'綠境經絡深層', client:'示範代約（王小姐）' },
-    { id:'9002', dateText:dateText(addDays(t0, 5)), time:'19:30', eventName:'暖心舒壓', opened:true, client:'示範代約' }
+    { id:'9001', dateText:dateText(addDays(t0, 3)), time:'14:00', eventName:'綠境經絡深層', group:'mine', desc:'你的班，你約的', client:'云云代約（王小姐）' },
+    { id:'9002', dateText:dateText(addDays(t0, 5)), time:'19:30', eventName:'暖心舒壓', opened:true, group:'mine', desc:'你的班，你約的', client:'云云代約' },
+    { id:'9003', dateText:dateText(addDays(t0, 4)), time:'16:00', eventName:'暖心舒壓', group:'mine', desc:'椰子的班，你約的', client:'椰子代約（云云幫約，李先生）' },
+    { id:'9004', dateText:dateText(addDays(t0, 6)), time:'10:00', eventName:'綠境經絡深層', group:'byother', desc:'你的班，小花約的', client:'云云代約（小花幫約）' }
   ];
 }
 function demoApi(p) {
   return new Promise(function (resolve) {
     setTimeout(function () {
       const today = ymd(new Date());
+      const tn = p.target ? DEMO_TARGETS[p.target] : '';
+      if (p.target && !tn) { resolve({ ok:false, msg:'你沒有幫這位師傅約的權限（可能已被取消），請回到首頁重新選擇。' }); return; }
       if (p.action === 'init') {
-        resolve({ ok:true, data:{ name:'示範按摩師', proxyName:'示範代約', today:today, maxDate:addDays(today, 60), defaultEventId:'1',
-          events:[{ id:'1', name:'綠境經絡深層', dur:90, buf:10 }, { id:'2', name:'暖心舒壓', dur:60, buf:5 }] } });
+        resolve({ ok:true, data:{ name:'云云', unitId:'21', isOwner:false, proxyName:'云云代約', today:today, maxDate:addDays(today, 60), defaultEventId:'1', events:DEMO_EVENTS,
+          targets:[ { id:'11', name:'椰子', ready:true, events:DEMO_EVENTS, defaultEventId:'1' }, { id:'12', name:'小花', ready:true, events:[DEMO_EVENTS[1]], defaultEventId:'2' } ] } });
       } else if (p.action === 'mine') {
         resolve({ ok:true, list: demoMine.slice() });
       } else if (p.action === 'cancel') {
         const hit = demoMine.filter(function (x) { return x.id === p.bookingId; })[0];
-        if (!hit) { resolve({ ok:false, msg:'找不到這筆預約，或這筆不是你代約的。' }); return; }
+        if (!hit) { resolve({ ok:false, msg:'找不到這筆預約，或這筆你沒有權限取消。' }); return; }
         demoMine = demoMine.filter(function (x) { return x.id !== p.bookingId; });
         resolve({ ok:true, result:{ id:hit.id, dateText:hit.dateText, time:hit.time, eventName:hit.eventName, closed:!!hit.opened } });
       } else if (p.action === 'slots') {
-        if (p.date === today) {   // 示範：今天從現在起每 5 分鐘一個，只有 3 個可約，另有一個沒排班時間
-          const n = new Date(), nm = n.getHours() * 60 + n.getMinutes(), f = Math.floor(nm / 5) * 5 + 5;
-          const hm = function (m) { return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); };
-          resolve({ ok:true, times:[hm(f), hm(f + 15), hm(f + 40)], extra:[hm(Math.ceil((nm + 31) / 30) * 30)], now:hm(nm), today:today });
+        const n = new Date(), nm = n.getHours() * 60 + n.getMinutes(), f = Math.floor(nm / 5) * 5 + 5;
+        const hm = function (m) { return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); };
+        if (p.date === today) {   // 示範：今天從現在起每 5 分鐘一個；自己有 3 個＋1 個沒排班；幫別人約沒有「沒排班」時段（店長例外，示範帳號不是店長）
+          if (tn) { resolve({ ok:true, times:[hm(f + 10), hm(f + 25), hm(f + 65)], extra:[], now:hm(nm), today:today }); }
+          else { resolve({ ok:true, times:[hm(f), hm(f + 15), hm(f + 40)], extra:[hm(Math.ceil((nm + 31) / 30) * 30)], now:hm(nm), today:today }); }
+        } else if (p.date === addDays(today, 2)) {
+          resolve({ ok:true, times:[], extra:[], now:'00:00', today:today });
+        } else if (tn) {
+          resolve({ ok:true, times: p.target === '12' ? ['13:00','18:00'] : ['10:00','11:30','16:00'], extra:[], now:'00:00', today:today });
         } else {
-          resolve({ ok:true, times: p.date === addDays(today, 2) ? [] : ['14:00','15:30','17:00','19:30'], extra: p.date === addDays(today, 2) ? [] : ['09:00','09:30'], now:'00:00', today:today });
+          resolve({ ok:true, times:['14:00','15:30','17:00','19:30'], extra:['09:00','09:30'], now:'00:00', today:today });
         }
       } else {
-        const ev = (st.init.events.filter(function (e) { return e.id === p.eventId; })[0] || {});
-        resolve({ ok:true, result:{ bookingId:'示範1234', date:p.date, dateText:dateText(p.date), time:p.time, eventName:ev.name || '服務', client:'示範代約' + (p.name ? '（' + p.name + '）' : '') } });
+        const evs = tn ? (p.target === '12' ? [DEMO_EVENTS[1]] : DEMO_EVENTS) : DEMO_EVENTS;
+        const ev = (evs.filter(function (e) { return e.id === p.eventId; })[0] || {});
+        const client = (tn ? tn : '云云') + '代約' + (tn || p.name ? '（' + (tn ? '云云幫約' + (p.name ? '，' : '') : '') + (p.name || '') + '）' : '');
+        demoSeq += 1;
+        demoMine.push({ id:String(demoSeq), dateText:dateText(p.date), time:p.time, eventName:ev.name || '服務', group:'mine', desc: tn ? tn + '的班，你約的' : '你的班，你約的', client:client });
+        resolve({ ok:true, result:{ bookingId:String(demoSeq), date:p.date, dateText:dateText(p.date), time:p.time, eventName:ev.name || '服務', client:client, targetName: tn || '云云', forOther: !!tn } });
       }
     }, 300);
   });
@@ -300,37 +381,47 @@ async function start() {
   const r = await api({ action:'init' });
   if (!r.ok) { return fatal(r.msg || '無法載入，請稍後再試。'); }
   st.init = r.data;
+  st.init.targets = st.init.targets || [];
+  if (!st.init.events.length && !st.init.targets.length) { return fatal('目前沒有可預約的服務，請聯絡店長。'); }
   ownPhoneShow();
-  const sel = $('eventSel'); sel.textContent = '';
-  st.init.events.forEach(function (ev) {
-    const o = document.createElement('option'); o.value = ev.id; o.textContent = ev.name + ' ' + ev.dur + ' 分鐘'; sel.appendChild(o);
-  });
-  if (!st.init.events.length) { return fatal('目前沒有可預約的服務，請聯絡店長。'); }
-  sel.value = st.init.defaultEventId || st.init.events[0].id;
-  const nsel = $('nowEventSel'); nsel.textContent = '';
-  st.init.events.forEach(function (ev) {
-    const o = document.createElement('option'); o.value = ev.id; o.textContent = ev.name + ' ' + ev.dur + ' 分鐘'; nsel.appendChild(o);
-  });
-  $('whoHint').textContent = st.init.name + '，你好。';
+  // 幫誰約：只有可以幫別人約時才出現；預設永遠是「我自己」
+  const tsel = $('targetSel'); tsel.textContent = '';
+  const self = document.createElement('option'); self.value = ''; self.textContent = '我自己（' + st.init.name + '）'; tsel.appendChild(self);
+  st.init.targets.forEach(function (t) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; tsel.appendChild(o); });
+  $('targetBox').hidden = st.init.targets.length === 0;
+  tsel.value = '';
+  fillEvents();
+  $('whoHint').textContent = '你是 ' + st.init.name + '。';
   const t = st.init.today;
   [['d0','今天',0],['d1','明天',1],['d2','後天',2]].forEach(function (x) {
     $(x[0]).textContent = x[1] + ' ' + dateText(addDays(t, x[2])); $(x[0]).dataset.date = addDays(t, x[2]);
   });
   $('otherDate').min = t; $('otherDate').max = st.init.maxDate;
-  if (VIEW_MINE) { loadMine(); } else { show('date'); }
+  ['toNow', 'toPlan'].forEach(function (x) { $(x).disabled = !homeBookable(); });
+  if (VIEW_MINE) { loadMine(); } else { show('home'); }
 }
 
-// ---------- 步驟 ----------
-function currentEvent() { const id = $('eventSel').value; return st.init.events.filter(function (e) { return e.id === id; })[0]; }
+// ---------- 約其他日期 ----------
+function enterPlan() {
+  if (st.busy) { return; }
+  $('h-date').textContent = ttl('約其他日期，選服務和日期', '約其他日期，選服務和日期');
+  show('date');
+}
+function currentEvent() { const id = $('eventSel').value; return curEvents().filter(function (e) { return e.id === id; })[0]; }
 async function pickDate(date) {
   if (st.busy) { return; }
   if (!date) { return showErr('請先選擇日期。'); }
   if (date < st.init.today || date > st.init.maxDate) { return showErr('只能選今天起 60 天內的日期。'); }
-  st.date = date; st.event = currentEvent();
+  const ev = currentEvent();
+  if (!ev) { return showErr('請先選擇服務。'); }
+  st.date = date; st.event = ev;
+  const target = tid();
   setBusy(true);
-  const r = await api({ action:'slots', date:st.date, eventId:st.event.id });
+  const r = await api({ action:'slots', date:st.date, eventId:st.event.id, target:target });
   setBusy(false);
   if (!r.ok) { return showErr(r.msg || '查詢失敗，請再試一次。'); }
+  if (target !== tid()) { return showErr('幫約對象有改變，請再按一次日期。'); }
+  st.dateTarget = target;
   renderTimes(r.times || [], r.extra || []);
 }
 function addMinText(hm, n) {
@@ -338,6 +429,7 @@ function addMinText(hm, n) {
   return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 }
 function renderTimes(times, extra) {
+  $('h-times').textContent = ttl('第二步：選時段', '選時段');
   $('timesInfo').textContent = dateText(st.date) + '，' + st.event.name + ' ' + st.event.dur + ' 分鐘。';
   const box = $('timeList'); box.textContent = '';
   times.forEach(function (t) {
@@ -360,56 +452,67 @@ function renderTimes(times, extra) {
   announce(total ? '找到 ' + times.length + ' 個可約時段' + (extra.length ? '，另有 ' + extra.length + ' 個沒排班的時間可開班' : '') : '這天沒有可約時段');
 }
 function chooseTime(t, isOpen) {
+  if (targetChanged()) { return; }
   st.time = t; st.open = isOpen;
+  $('h-client').textContent = ttl('第三步：客人稱呼（選填）', '客人稱呼（選填）');
   $('clientInfo').textContent = dateText(st.date) + ' ' + t + ' 開始，' + st.event.name + '。';
   show('client');
 }
 function toConfirm() {
+  if (targetChanged()) { return; }
   st.ownPhone = ownPhoneVal('ownPhone1');
   if (st.ownPhone === null) { return showErr('請填師傅你本人的手機，不是客人的，09 開頭的 10 碼數字。只有第一次代約要填。'); }
   st.name = $('cname').value.trim().slice(0, 30); st.note = ''; st.mode = 'normal';
-  $('confirmText').textContent = '請確認：' + dateText(st.date) + ' ' + st.time + ' 開始，' + st.event.name + ' ' + st.event.dur +
-    ' 分鐘，預約在 ' + clientText(st.name) + ' 名下，不會建立客人資料。' +
-    (st.open ? '這個時間你沒有排班，送出後會幫你開 ' + st.time + ' 到 ' + addMinText(st.time, st.event.dur + (Number(st.event.buf) || 0)) + ' 這段班。' : '') +
+  const endTxt = addMinText(st.time, st.event.dur + (Number(st.event.buf) || 0));
+  $('h-confirm').textContent = ttl('第四步：確認預約', '確認預約');
+  $('confirmText').textContent = '請確認：' + dateText(st.date) + ' ' + st.time + ' 開始，' + st.event.name + ' ' + st.event.dur + ' 分鐘，' +
+    (st.target ? '排在' + st.target.name + '的班上，預約在 ' + clientText(st.name) + ' 名下，預約會歸' + st.target.name + '，不會建立客人資料。'
+               : '預約在 ' + clientText(st.name) + ' 名下，不會建立客人資料。') +
+    (st.open ? '這個時間' + openWho() + '沒有排班，送出後會幫' + openWho() + '開 ' + st.time + ' 到 ' + endTxt + ' 這段班。' : '') +
     '確認無誤請按「確認預約」。';
   st.requestId = newRequestId();
   show('confirm');
 }
 async function doBook() {
   if (st.busy) { return; }
+  if (targetChanged()) { return; }
+  const target = tid();
   setBusy(true); clearErr();
-  const r = await api({ action:'book', date:st.date, time:st.time, eventId:st.event.id, name:st.name, note:st.note, ownPhone:st.ownPhone || '', requestId:st.requestId });
+  const r = await api({ action:'book', date:st.date, time:st.time, eventId:st.event.id, name:st.name, note:st.note, ownPhone:st.ownPhone || '', requestId:st.requestId, target:target });
   setBusy(false);
   if (!r.ok) {
     st.nowNet = !!r.net;
     if (r.net) {
-      $('h-result').textContent = '不確定有沒有約成功';
+      $('h-result').textContent = ttl('不確定有沒有約成功');
       $('resultText').textContent = '網路沒有回應。請按「返回修改」，再按一次「確認預約」，系統不會重複預約；也可以在 LINE 查行程確認。';
     } else {
-      $('h-result').textContent = '預約沒有成功';
+      $('h-result').textContent = ttl('預約沒有成功');
       $('resultText').textContent = r.msg || '預約失敗，請稍後再試。';
     }
     $('again').hidden = true; $('closeBtn').hidden = true; $('resultBack').hidden = false; $('resultMine').hidden = true;
     return show('result');
   }
   const x = r.result;
-  lastEventSet(st.event.id);
-  st.init.needPhone = false; ownPhoneShow();
-  $('h-result').textContent = '預約成功，編號 ' + x.bookingId;
-  $('resultText').textContent = x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，' + (x.client || clientText(st.name)) + '。';
+  if (!st.target) { lastEventSet(st.event.id); st.init.needPhone = false; ownPhoneShow(); }
+  $('h-result').textContent = ttl('預約成功，編號 ' + x.bookingId);
+  $('resultText').textContent = x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，' + whoseText() + (x.client || clientText(st.name)) + '。' + (st.target ? '預約歸' + st.target.name + '。' : '') + (x.recordFull ? '注意：代約紀錄快滿了，請告訴店長。這筆預約已成立，但之後可能無法在這裡取消。' : '');
   $('again').hidden = false; $('closeBtn').hidden = false; $('resultBack').hidden = true; $('resultMine').hidden = false;
   show('result');
 }
 // ---------- 現場客人，馬上約 ----------
-function nowEvent() { const id = $('nowEventSel').value; return st.init.events.filter(function (e) { return e.id === id; })[0]; }
+function nowEvent() { const id = $('nowEventSel').value; return curEvents().filter(function (e) { return e.id === id; })[0]; }
 function nowDefaultEventId() {
-  const evs = st.init.events, saved = lastEventGet();
+  const evs = curEvents();
+  if (!evs.length) { return ''; }
+  if (st.target) { return st.target.defaultEventId || evs[0].id; }
+  const saved = lastEventGet();
   if (saved && evs.some(function (e) { return e.id === saved; })) { return saved; }          // 這位按摩師上次代約用的服務
   const d = evs.filter(function (e) { return e.name.indexOf('綠境經絡深層') >= 0 && e.dur === 90; })[0] || evs[0];
   return d.id;
 }
 function enterNow() {
   if (st.busy) { return; }
+  $('h-now').textContent = ttl('現場客人，馬上約');
   $('nowEventSel').value = nowDefaultEventId();
   loadNow(true);
 }
@@ -417,18 +520,20 @@ async function loadNow(first) {
   if (st.busy) { st.nowAgain = true; return; }   // 查詢中又換了服務：這次查完再重查
   const ev = nowEvent(); if (!ev) { return; }
   nowClearTimes();   // 先清掉舊服務的時間按鈕，避免查詢失敗時按到舊服務
+  const target = tid();
   setBusy(true); clearErr();
   let date = st.init.today;
-  let r = await api({ action:'slots', date:date, eventId:ev.id });
-  if (r.ok && r.today && r.today !== date) { st.init.today = r.today; date = r.today; r = await api({ action:'slots', date:date, eventId:ev.id }); }   // 頁面開過午夜，換成今天重查
+  let r = await api({ action:'slots', date:date, eventId:ev.id, target:target });
+  if (r.ok && r.today && r.today !== date) { st.init.today = r.today; date = r.today; r = await api({ action:'slots', date:date, eventId:ev.id, target:target }); }   // 頁面開過午夜，換成今天重查
   setBusy(false);
   if (st.nowAgain) { st.nowAgain = false; return loadNow(first); }
   if (!r.ok) { return showErr(r.msg || '查詢失敗，請再試一次。'); }
-  st.nowDate = date; st.event = ev;
+  if (target !== tid()) { return; }
+  st.nowDate = date; st.event = ev; st.nowTarget = target;
   renderNow(r.times || [], r.extra || [], r.now || '', first);
 }
 function nowClearTimes() {
-  st.event = null;
+  st.event = null; st.nowTarget = null;
   ['nowList', 'nowExtra', 'nowLater'].forEach(function (id) { $(id).textContent = ''; });
   $('nowSummary').hidden = true; $('nowMore').hidden = true; $('nowExtraHead').hidden = true;
 }
@@ -465,7 +570,7 @@ function renderNow(times, extra, nowHm, first) {
   det.hidden = laterAll.length === 0;
   det.open = laterAll.length > 0 && nearN === 0;   // 1 小時內沒有 → 預設展開；否則預設收合
   $('nowMoreSum').textContent = laterAll.length ? '更晚的時間（共 ' + laterAll.length + ' 個，' + laterAll[0].t + ' 到 ' + laterAll[laterAll.length - 1].t + '）' : '';
-  $('nowInfo').textContent = '現在是 ' + nowHm + '。下面列出今天還能約的時間，按任何一個時間，會立刻約好，不再確認。';
+  $('nowInfo').textContent = '現在是 ' + nowHm + '。' + (st.target ? '下面是' + st.target.name + '今天還能約的時間，' : '下面列出今天還能約的時間，') + '按任何一個時間，會立刻約好，不再確認。';
   if (first) { show('now'); }
   if (!total) { announce('今天沒有可約的時間了'); }
   else if (!first) { announce(sum.textContent); }   // 換服務或重新查詢後，念出新結果
@@ -473,36 +578,37 @@ function renderNow(times, extra, nowHm, first) {
 async function nowBook(t) {
   if (st.busy) { return; }
   const ev = st.event;
-  if (!ev || ev.id !== $('nowEventSel').value) { return loadNow(false); }   // 服務選單和查到的時間不一致：重查，不送出
+  if (!ev || ev.id !== $('nowEventSel').value || st.nowTarget !== tid()) { return loadNow(false); }   // 服務選單或對象和查到的時間不一致：重查，不送出
   const ownPhone = ownPhoneVal('ownPhone2');
   if (ownPhone === null) { return showErr('請先在上面填師傅你本人的手機，不是客人的，09 開頭的 10 碼數字。只有第一次代約要填。'); }
   const name = $('nowName').value.trim().slice(0, 30);
+  const target = tid();
   announce('預約中，請稍候');
   st.mode = 'now'; st.name = name;
-  const key = ev.id + '|' + st.nowDate + '|' + t + '|' + name;   // 同一個時間重按（網路沒回應時）沿用同一個 requestId，系統不會重複預約
+  const key = target + '|' + ev.id + '|' + st.nowDate + '|' + t + '|' + name;   // 同一個時間重按（網路沒回應時）沿用同一個 requestId，系統不會重複預約
   if (st.nowReqKey !== key) { st.nowReqKey = key; st.nowReqId = newRequestId(); }
   setBusy(true); clearErr();
-  const r = await api({ action:'book', date:st.nowDate, time:t, eventId:ev.id, name:name, ownPhone:ownPhone || '', requestId:st.nowReqId });
+  const r = await api({ action:'book', date:st.nowDate, time:t, eventId:ev.id, name:name, ownPhone:ownPhone || '', requestId:st.nowReqId, target:target });
   setBusy(false);
   if (!r.ok) {
     st.nowNet = !!r.net;
     if (r.net) {
-      $('h-result').textContent = '不確定有沒有約成功';
-      $('resultText').textContent = '網路沒有回應。請按「返回」，再按一次同一個時間，系統不會重複預約；也可以到「查看或取消我代約的預約」確認。';
+      $('h-result').textContent = ttl('不確定有沒有約成功');
+      $('resultText').textContent = '網路沒有回應。請按「返回」，再按一次同一個時間，系統不會重複預約；也可以到「查看或取消預約」確認。';
     } else {
       st.nowReqKey = '';
-      $('h-result').textContent = '預約沒有成功';
+      $('h-result').textContent = ttl('預約沒有成功');
       $('resultText').textContent = r.msg || '預約失敗，請稍後再試。';
     }
     $('again').hidden = true; $('closeBtn').hidden = true; $('resultBack').hidden = false; $('resultMine').hidden = !r.net;
     return show('result');
   }
   st.nowReqKey = '';
-  st.init.needPhone = false; ownPhoneShow();
+  if (!st.target) { st.init.needPhone = false; ownPhoneShow(); lastEventSet(ev.id); }
   const x = r.result;
-  lastEventSet(ev.id);
-  $('h-result').textContent = '已約好 ' + x.time + ' ' + x.eventName + '，' + (x.client || clientText(name));
-  $('resultText').textContent = '預約編號 ' + x.bookingId + '。' + (x.opened ? '這個時間你沒有排班，已幫你開班。' : '') + '按錯可到「查看或取消我代約的預約」取消。';
+  $('h-result').textContent = ttl('已約好 ' + x.time + ' ' + x.eventName + '，' + (x.client || clientText(name)));
+  $('resultText').textContent = '預約編號 ' + x.bookingId + '。' + (st.target ? '排在' + st.target.name + '的班上，' + (x.client || clientText(name)) + '，預約歸' + st.target.name + '。' : '') +
+    (x.opened ? '這個時間' + openWho() + '沒有排班，已幫' + openWho() + '開班。' : '') + '按錯可到「查看或取消預約」取消。' + (x.recordFull ? '注意：代約紀錄快滿了，請告訴店長。這筆預約已成立，但之後可能無法在這裡取消。' : '');
   $('again').hidden = false; $('closeBtn').hidden = false; $('resultBack').hidden = true; $('resultMine').hidden = false;
   show('result');
 }
@@ -512,7 +618,9 @@ function resultBackClick() {
     else { loadNow(true); }
   } else { show('confirm'); }
 }
-// ---------- 取消代約 ----------
+// ---------- 查看或取消預約（我約的含幫別人約的／別人幫我約的） ----------
+const MINE_GROUPS = [['mine', '我約的（含幫別人約的）'], ['byother', '別人幫我約的'], ['all', '其他師傅之間的代約（店長可取消）']];
+function mineLine(x) { return x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，' + (x.desc ? x.desc + '，' : '') + (x.client ? '客人 ' + x.client + '，' : '') + '預約編號 ' + x.id; }
 async function loadMine() {
   if (st.busy) { return; }
   setBusy(true);
@@ -524,21 +632,26 @@ async function loadMine() {
     empty.textContent = r.msg || '查詢失敗，請返回再試一次。'; empty.hidden = false;
   } else {
     const list = r.list || [];
-    list.forEach(function (x) {
-      const b = document.createElement('button'); b.type = 'button';
-      b.textContent = x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，' + (x.client ? '客人 ' + x.client + '，' : '') + '預約編號 ' + x.id + '，取消這筆';
-      b.addEventListener('click', function () { askCancel(x); });
-      box.appendChild(b);
+    MINE_GROUPS.forEach(function (g) {
+      const items = list.filter(function (x) { return (x.group || 'mine') === g[0]; });
+      if (!items.length) { return; }
+      const h = document.createElement('h3'); h.textContent = g[1] + '，共 ' + items.length + ' 筆'; box.appendChild(h);
+      items.forEach(function (x) {
+        const b = document.createElement('button'); b.type = 'button';
+        b.textContent = mineLine(x) + '，取消這筆';
+        b.addEventListener('click', function () { askCancel(x); });
+        box.appendChild(b);
+      });
     });
-    empty.textContent = '目前沒有你代約、還沒到的預約。'; empty.hidden = list.length > 0;
+    empty.textContent = '目前沒有你可以取消、還沒到的代約預約。'; empty.hidden = list.length > 0;
   }
   show('mine');
 }
 function askCancel(x) {
   if (st.busy) { return; }
   st.cancelItem = x; st.cancelReq = newRequestId();
-  $('cancelText').textContent = '確定要取消：' + x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，' + (x.client ? '客人 ' + x.client + '，' : '') + '預約編號 ' + x.id +
-    ' 嗎？' + (x.opened ? '這筆是幫你開班約的，取消後會把那段班關回去，不會開放給客人。' : '取消後時段會重新開放給客人預約。');
+  $('cancelText').textContent = '確定要取消：' + mineLine(x) +
+    ' 嗎？' + (x.opened ? '這筆是幫忙開班約的，取消後會把那段班關回去，不會開放給客人。' : '取消後時段會重新開放給客人預約。');
   show('cancel');
 }
 async function doCancel() {
@@ -567,20 +680,23 @@ async function doCancel() {
 function resetAll() {
   $('cname').value = ''; $('nowName').value = ''; $('otherDate').value = '';
   st.date = ''; st.time = ''; st.open = false; st.name = ''; st.note = ''; st.requestId = ''; st.mode = 'normal'; st.nowReqKey = '';
-  show('date');
+  show('home');
 }
 
+$('targetSel').addEventListener('change', function () { applyTarget($('targetSel').value); });
+$('toNow').addEventListener('click', enterNow);
+$('toPlan').addEventListener('click', enterPlan);
+$('toMine').addEventListener('click', loadMine);
 $('d0').addEventListener('click', function () { pickDate($('d0').dataset.date); });
 $('d1').addEventListener('click', function () { pickDate($('d1').dataset.date); });
 $('d2').addEventListener('click', function () { pickDate($('d2').dataset.date); });
 $('dOther').addEventListener('click', function () { pickDate($('otherDate').value); });
-$('toMine').addEventListener('click', loadMine);
-$('toNow').addEventListener('click', enterNow);
+$('dateBack').addEventListener('click', function () { show('home'); });
 $('nowRefresh').addEventListener('click', function () { loadNow(false); });
 $('nowEventSel').addEventListener('change', function () { loadNow(false); });
-$('nowBack').addEventListener('click', function () { show('date'); });
+$('nowBack').addEventListener('click', function () { show('home'); });
 $('resultMine').addEventListener('click', loadMine);
-$('mineBack').addEventListener('click', function () { show('date'); });
+$('mineBack').addEventListener('click', function () { show('home'); });
 $('cancelBack').addEventListener('click', function () { show('mine'); });
 $('doCancel').addEventListener('click', doCancel);
 $('cToMine').addEventListener('click', loadMine);
