@@ -39,6 +39,8 @@ button:focus,input:focus,select:focus,textarea:focus{outline:4px solid #ffb300;o
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 summary{font-size:21px;font-weight:bold;padding:14px 0;min-height:56px;cursor:pointer}
 summary:focus{outline:4px solid #ffb300;outline-offset:2px}
+.chk{display:flex;align-items:center;gap:12px;font-weight:bold;margin:16px 0 6px}
+.chk input{width:32px;height:32px;min-height:32px;flex:none;padding:0;accent-color:var(--primary)}
 .demo{background:#fff3cd;color:#5a4500;padding:8px;border-radius:8px;font-size:17px;margin:8px 0}
 </style>
 </head>
@@ -99,6 +101,10 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
     <label for="nowName">客人稱呼（選填）</label>
     <p class="hint">例如 王小姐。只會顯示在 LINE 通知和代約清單，不會建立客人資料。</p>
     <input type="text" id="nowName" autocomplete="off" maxlength="30">
+    <div class="ownCustBox" hidden>
+      <label class="chk" for="ownCust2"><input type="checkbox" id="ownCust2">這是我自己帶來的客人</label>
+      <p class="hint">選用。核心時間（週一到週五 18:30 以後、週六日 12:30 以前）不算自帶，不會標記。</p>
+    </div>
     <p id="nowSummary" hidden></p>
     <div id="nowList"></div>
     <h3 id="nowExtraHead" hidden>原本沒排班的時間（會幫你開這段班）</h3>
@@ -133,6 +139,10 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
     <label for="cname">客人稱呼（選填）</label>
     <p class="hint">例如 王小姐。只會顯示在 LINE 通知和代約清單，不會建立客人資料。</p>
     <input type="text" id="cname" autocomplete="off" maxlength="30">
+    <div class="ownCustBox" hidden>
+      <label class="chk" for="ownCust1"><input type="checkbox" id="ownCust1">這是我自己帶來的客人</label>
+      <p class="hint">選用。核心時間（週一到週五 18:30 以後、週六日 12:30 以前）不算自帶，不會標記。</p>
+    </div>
     <button type="button" id="toConfirm">下一步，確認預約內容</button>
     <button type="button" class="secondary" id="clientBack">返回選時段</button>
   </section>
@@ -176,7 +186,7 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
 </main>
 
 <script>
-const APP_VERSION = 'v1.9';
+const APP_VERSION = 'v1.10';
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
 
@@ -223,7 +233,9 @@ function hmMin(hm) { const p = String(hm).split(':'); return Number(p[0]) * 60 +
 function lastEventGet() { try { return localStorage.getItem(LAST_EVENT_KEY) || ''; } catch (e) { return ''; } }
 function lastEventSet(id) { try { localStorage.setItem(LAST_EVENT_KEY, String(id)); } catch (e) { /* 沒有儲存空間也沒關係 */ } }
 // 後台沒登記手機的按摩師：第一次「幫自己約」要填自己的手機（建「某某代約」紀錄用），成功一次後就不再出現；幫別人約時一律不顯示
-function ownPhoneShow() { document.querySelectorAll('.ownPhoneBox').forEach(function (b) { b.hidden = !(st.init && st.init.needPhone && !st.target); }); }
+function ownPhoneShow() { document.querySelectorAll('.ownPhoneBox').forEach(function (b) { b.hidden = !(st.init && st.init.needPhone && !st.target); }); ownCustShow(); }
+function ownCustShow() { document.querySelectorAll('.ownCustBox').forEach(function (b) { b.hidden = false; }); }   // v1.10：約自己或幫別的師傅約都可以勾「自帶客人」（店長 11/30：幫別人約的也算自帶，標在對方名下）
+function ownCustClear() { ['ownCust1', 'ownCust2'].forEach(function (id) { const c = $(id); if (c) { c.checked = false; } }); }
 function ownPhoneVal(id) {
   if (st.target || !st.init.needPhone) { return ''; }
   const d = $(id).value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/\D/g, '');
@@ -495,12 +507,14 @@ function toConfirm() {
   st.ownPhone = ownPhoneVal('ownPhone1');
   if (st.ownPhone === null) { return showErr('請填師傅你本人的手機，不是客人的，09 開頭的 10 碼數字。只有第一次代約要填。'); }
   st.name = $('cname').value.trim().slice(0, 30); st.note = ''; st.mode = 'normal';
+  st.ownCust = $('ownCust1').checked;   // v1.10
   const endTxt = addMinText(st.time, st.event.dur + (Number(st.event.buf) || 0));
   $('h-confirm').textContent = ttl('第四步：確認預約', '確認預約');
   $('confirmText').textContent = '請確認：' + dateText(st.date) + ' ' + st.time + ' 開始，' + st.event.name + ' ' + st.event.dur + ' 分鐘，' +
     (st.target ? '排在' + st.target.name + '的班上，預約在 ' + clientText(st.name) + ' 名下，預約會歸' + st.target.name + '，不會建立客人資料。'
                : '預約在 ' + clientText(st.name) + ' 名下，不會建立客人資料。') +
     (st.open ? '這個時間' + openWho() + '沒有排班，送出後會幫' + openWho() + '開 ' + st.time + ' 到 ' + endTxt + ' 這段班。' : '') +
+    (st.ownCust ? '會標記為自帶客人（核心時間不算）。' : '') +
     '確認無誤請按「確認預約」。';
   st.requestId = newRequestId();
   show('confirm');
@@ -510,7 +524,7 @@ async function doBook() {
   if (targetChanged()) { return; }
   const target = tid();
   setBusy(true); clearErr();
-  const r = await api({ action:'book', date:st.date, time:st.time, eventId:st.event.id, name:st.name, note:st.note, ownPhone:st.ownPhone || '', requestId:st.requestId, target:target });
+  const r = await api({ action:'book', date:st.date, time:st.time, eventId:st.event.id, name:st.name, note:st.note, ownPhone:st.ownPhone || '', requestId:st.requestId, target:target, own:(st.ownCust ? true : undefined) });
   setBusy(false);
   if (!r.ok) {
     st.nowNet = !!r.net;
@@ -527,7 +541,7 @@ async function doBook() {
   const x = r.result;
   if (!st.target) { lastEventSet(st.event.id); st.init.needPhone = false; ownPhoneShow(); }
   $('h-result').textContent = ttl('預約成功，編號 ' + x.bookingId);
-  $('resultText').textContent = x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，' + whoseText() + (x.client || clientText(st.name)) + '。' + (st.target ? '預約歸' + st.target.name + '。' : '') + (x.recordFull ? '注意：代約紀錄快滿了，請告訴店長。這筆預約已成立，但之後可能無法在這裡取消。' : '');
+  $('resultText').textContent = x.dateText + ' ' + x.time + ' 開始，' + x.eventName + '，' + whoseText() + (x.client || clientText(st.name)) + '。' + (st.target ? '預約歸' + st.target.name + '。' : '') + (x.recordFull ? '注意：代約紀錄快滿了，請告訴店長。這筆預約已成立，但之後可能無法在這裡取消。' : '') + (x.ownMsg ? x.ownMsg : '');
   $('again').hidden = false; $('closeBtn').hidden = false; $('resultBack').hidden = true; $('resultMine').hidden = false;
   show('result');
 }
@@ -636,13 +650,14 @@ async function nowBook(t) {
   const ownPhone = ownPhoneVal('ownPhone2');
   if (ownPhone === null) { return showErr('請先在上面填師傅你本人的手機，不是客人的，09 開頭的 10 碼數字。只有第一次代約要填。'); }
   const name = $('nowName').value.trim().slice(0, 30);
+  const ownCust = $('ownCust2').checked;   // v1.10
   const target = tid();
   announce('預約中，請稍候');
   st.mode = 'now'; st.name = name;
   const key = target + '|' + ev.id + '|' + st.nowDate + '|' + t + '|' + name;   // 同一個時間重按（網路沒回應時）沿用同一個 requestId，系統不會重複預約
   if (st.nowReqKey !== key) { st.nowReqKey = key; st.nowReqId = newRequestId(); }
   setBusy(true); clearErr();
-  const r = await api({ action:'book', date:st.nowDate, time:t, eventId:ev.id, name:name, ownPhone:ownPhone || '', requestId:st.nowReqId, target:target, walkin:true });
+  const r = await api({ action:'book', date:st.nowDate, time:t, eventId:ev.id, name:name, ownPhone:ownPhone || '', requestId:st.nowReqId, target:target, walkin:true, own:(ownCust ? true : undefined) });
   setBusy(false);
   if (!r.ok) {
     st.nowNet = !!r.net;
@@ -662,7 +677,7 @@ async function nowBook(t) {
   const x = r.result;
   $('h-result').textContent = ttl('已約好 ' + x.time + ' ' + x.eventName + '，' + (x.client || clientText(name)));
   $('resultText').textContent = '預約編號 ' + x.bookingId + '。' + (st.target ? '排在' + st.target.name + '的班上，' + (x.client || clientText(name)) + '，預約歸' + st.target.name + '。' : '') +
-    (x.opened ? '這個時間' + openWho() + '沒有排班，已幫' + openWho() + '開班。' : '') + '按錯可到「查看或取消預約」取消。' + (x.recordFull ? '注意：代約紀錄快滿了，請告訴店長。這筆預約已成立，但之後可能無法在這裡取消。' : '');
+    (x.opened ? '這個時間' + openWho() + '沒有排班，已幫' + openWho() + '開班。' : '') + '按錯可到「查看或取消預約」取消。' + (x.recordFull ? '注意：代約紀錄快滿了，請告訴店長。這筆預約已成立，但之後可能無法在這裡取消。' : '') + (x.ownMsg ? x.ownMsg : '');
   $('again').hidden = false; $('closeBtn').hidden = false; $('resultBack').hidden = true; $('resultMine').hidden = false;
   show('result');
 }
@@ -821,7 +836,7 @@ async function doCancel() {
   show('cresult');
 }
 function resetAll() {
-  $('cname').value = ''; $('nowName').value = ''; $('otherDate').value = '';
+  $('cname').value = ''; $('nowName').value = ''; $('otherDate').value = ''; ownCustClear(); st.ownCust = false;
   st.date = ''; st.time = ''; st.open = false; st.name = ''; st.note = ''; st.requestId = ''; st.mode = 'normal'; st.nowReqKey = '';
   show('home');
 }
