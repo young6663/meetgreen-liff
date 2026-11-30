@@ -105,6 +105,8 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
     <div id="nowExtra"></div>
     <details id="nowMore" hidden><summary id="nowMoreSum"></summary><div id="nowLater"></div></details>
     <p id="noNow" hidden>今天沒有可以約的時間了。可以換服務，或按下面「重新查詢時間」；也可以返回首頁，改約其他日期。</p>
+    <h3 id="nowAltHead" hidden>還來得及的服務（按一下就換成這個服務）</h3>
+    <div id="nowAlt"></div>
     <button type="button" class="secondary" id="nowRefresh">重新查詢時間</button>
     <button type="button" class="secondary" id="nowBack">返回首頁</button>
   </section>
@@ -174,7 +176,7 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
 </main>
 
 <script>
-const APP_VERSION = 'v1.8';
+const APP_VERSION = 'v1.9';
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
 
@@ -215,7 +217,7 @@ function setBusy(b) {
   st.busy = b;
   ['doBook','toConfirm','dOther','d0','d1','d2','toMine','doCancel','nowRefresh','targetSel'].forEach(function (id) { $(id).disabled = b; });
   ['toNow','toPlan'].forEach(function (id) { $(id).disabled = b || !homeBookable(); });
-  Array.prototype.forEach.call(document.querySelectorAll('#nowList button, #nowExtra button, #nowLater button'), function (x) { x.disabled = b; });   // 現場一鍵預約：送出中不能重複點
+  Array.prototype.forEach.call(document.querySelectorAll('#nowList button, #nowExtra button, #nowLater button, #nowAlt button'), function (x) { x.disabled = b; });   // 現場一鍵預約：送出中不能重複點
 }
 function hmMin(hm) { const p = String(hm).split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); }
 function lastEventGet() { try { return localStorage.getItem(LAST_EVENT_KEY) || ''; } catch (e) { return ''; } }
@@ -553,21 +555,40 @@ async function loadNow(first) {
   const target = tid();
   setBusy(true); clearErr();
   let date = st.init.today;
-  let r = await api({ action:'slots', date:date, eventId:ev.id, target:target });
-  if (r.ok && r.today && r.today !== date) { st.init.today = r.today; date = r.today; r = await api({ action:'slots', date:date, eventId:ev.id, target:target }); }   // 頁面開過午夜，換成今天重查
+  let r = await api({ action:'slots', date:date, eventId:ev.id, target:target, walkin:true });   // v1.9：walkin＝現場客人，開班從下一個 5 分鐘起
+  if (r.ok && r.today && r.today !== date) { st.init.today = r.today; date = r.today; r = await api({ action:'slots', date:date, eventId:ev.id, target:target, walkin:true }); }   // 頁面開過午夜，換成今天重查
   setBusy(false);
   if (st.nowAgain) { st.nowAgain = false; return loadNow(first); }
   if (!r.ok) { return showErr(r.msg || '查詢失敗，請再試一次。'); }
   if (target !== tid()) { return; }
   st.nowDate = date; st.event = ev; st.nowTarget = target; st.askMode = !!r.askMode;
-  renderNow(r.times || [], r.extra || [], r.now || '', first);
+  renderNow(r.times || [], r.extra || [], r.now || '', first, r.alts || []);
 }
 function nowClearTimes() {
   st.event = null; st.nowTarget = null;
-  ['nowList', 'nowExtra', 'nowLater'].forEach(function (id) { $(id).textContent = ''; });
-  $('nowSummary').hidden = true; $('nowMore').hidden = true; $('nowExtraHead').hidden = true;
+  ['nowList', 'nowExtra', 'nowLater', 'nowAlt'].forEach(function (id) { $(id).textContent = ''; });
+  $('nowSummary').hidden = true; $('nowMore').hidden = true; $('nowExtraHead').hidden = true; $('nowAltHead').hidden = true;
 }
-function renderNow(times, extra, nowHm, first) {
+// v1.9：選的服務今天排不下時，列出還來得及的服務（照後台順序），按一下就換成那個服務並重查
+function renderNowAlts(alts, nowMin) {
+  const box = $('nowAlt'); box.textContent = '';
+  const list = (alts || []).filter(function (a) { return a && a.id && hmMin(a.first) > nowMin; });
+  list.forEach(function (a) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary';
+    b.textContent = a.name + '，最早 ' + a.first;
+    b.addEventListener('click', function () {
+      if (st.busy) { return; }
+      if (!curEvents().some(function (e) { return e.id === a.id; })) { return; }
+      $('nowEventSel').value = a.id;
+      announce('已換成' + a.name + '，查詢時間中');
+      loadNow(false);
+    });
+    box.appendChild(b);
+  });
+  $('nowAltHead').hidden = list.length === 0;
+  return list.length;
+}
+function renderNow(times, extra, nowHm, first, alts) {
   const nowMin = hmMin(nowHm), firstMin = Math.floor(nowMin / 5) * 5 + 5, nearMax = nowMin + 60;   // 從下一個 5 分鐘整點起，一路列到今天最後一個可約時間；60 分鐘內放前面，更晚的收合
   const keep = function (t) { return hmMin(t) >= firstMin; };
   // 店長：1 小時內才念「幾分鐘後」，更晚的只念時間
@@ -594,7 +615,9 @@ function renderNow(times, extra, nowHm, first) {
   laterAll.forEach(function (o) { mk($('nowLater'), [o.t], o.x); });
   $('nowExtraHead').hidden = nearEx.length === 0; $('nowExtraHead').textContent = extraHeadText();
   const nearN = nearOk.length + nearEx.length, nearAll = nearOk.concat(nearEx).sort(), total = nearN + laterAll.length;
+  const altN = total > 0 ? renderNowAlts([], nowMin) : renderNowAlts(alts, nowMin);
   $('noNow').hidden = total > 0;
+  $('noNow').textContent = altN ? '「' + st.event.name + '」今天排不下了。下面是還來得及的服務，按一下就換過去。' : '今天沒有可以約的時間了。可以換服務，或按下面「重新查詢時間」；也可以返回首頁，改約其他日期。';
   const sum = $('nowSummary'), det = $('nowMore');
   sum.hidden = total === 0;
   sum.textContent = nearN ? '1 小時內有 ' + nearN + ' 個可約時間，最早 ' + nearAll[0] + (laterAll.length ? '；更晚的時間在下方收合區' : '') : '1 小時內沒有可約時間' + (laterAll.length ? '；更晚的時間在下方，已展開' : '');
@@ -603,7 +626,7 @@ function renderNow(times, extra, nowHm, first) {
   $('nowMoreSum').textContent = laterAll.length ? '更晚的時間（共 ' + laterAll.length + ' 個，' + laterAll[0].t + ' 到 ' + laterAll[laterAll.length - 1].t + '）' : '';
   $('nowInfo').textContent = '現在是 ' + nowHm + '。' + (st.target ? '下面是' + st.target.name + '今天還能約的時間，' : '下面列出今天還能約的時間，') + '按任何一個時間，會立刻約好，不再確認。';
   if (first) { show('now'); }
-  if (!total) { announce('今天沒有可約的時間了'); }
+  if (!total) { announce(altN ? '這個服務今天排不下了，有 ' + altN + ' 個還來得及的服務，在下方' : '今天沒有可約的時間了'); }
   else if (!first) { announce(sum.textContent); }   // 換服務或重新查詢後，念出新結果
 }
 async function nowBook(t) {
@@ -619,7 +642,7 @@ async function nowBook(t) {
   const key = target + '|' + ev.id + '|' + st.nowDate + '|' + t + '|' + name;   // 同一個時間重按（網路沒回應時）沿用同一個 requestId，系統不會重複預約
   if (st.nowReqKey !== key) { st.nowReqKey = key; st.nowReqId = newRequestId(); }
   setBusy(true); clearErr();
-  const r = await api({ action:'book', date:st.nowDate, time:t, eventId:ev.id, name:name, ownPhone:ownPhone || '', requestId:st.nowReqId, target:target });
+  const r = await api({ action:'book', date:st.nowDate, time:t, eventId:ev.id, name:name, ownPhone:ownPhone || '', requestId:st.nowReqId, target:target, walkin:true });
   setBusy(false);
   if (!r.ok) {
     st.nowNet = !!r.net;
