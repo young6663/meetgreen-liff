@@ -41,6 +41,10 @@ summary{font-size:21px;font-weight:bold;padding:14px 0;min-height:56px;cursor:po
 summary:focus{outline:4px solid #ffb300;outline-offset:2px}
 .chk{display:flex;align-items:center;gap:12px;font-weight:bold;margin:16px 0 6px}
 .chk input{width:32px;height:32px;min-height:32px;flex:none;padding:0;accent-color:var(--primary)}
+h3.grp{margin:18px 0 4px;font-size:22px}
+h3.grp button{display:flex;align-items:center;gap:10px;text-align:left;background:var(--card);color:var(--fg);border:2px solid var(--border);margin:0}
+h3.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
+.grpList{list-style:none;margin:0;padding:0 0 0 6px}
 .demo{background:#fff3cd;color:#5a4500;padding:8px;border-radius:8px;font-size:17px;margin:8px 0}
 </style>
 </head>
@@ -106,10 +110,8 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
       <p class="hint">選用。核心時間（週一到週五 18:30 以後、週六日 12:30 以前）不算自帶，不會標記。</p>
     </div>
     <p id="nowSummary" hidden></p>
-    <div id="nowList"></div>
-    <h3 id="nowExtraHead" hidden>原本沒排班的時間（會幫你開這段班）</h3>
-    <div id="nowExtra"></div>
-    <details id="nowMore" hidden><summary id="nowMoreSum"></summary><div id="nowLater"></div></details>
+    <ul id="nowList" class="grpList" role="list"></ul>
+    <div id="nowLater"></div>
     <p id="noNow" hidden>今天沒有可以約的時間了。可以換服務，或按下面「重新查詢時間」；也可以返回首頁，改約其他日期。</p>
     <h3 id="nowAltHead" hidden>還來得及的服務（按一下就換成這個服務）</h3>
     <div id="nowAlt"></div>
@@ -120,9 +122,8 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
   <section id="s-times" hidden>
     <h2 tabindex="-1" id="h-times">第二步：選時段</h2>
     <p id="timesInfo"></p>
+    <p id="timesSummary" hidden></p>
     <div id="timeList"></div>
-    <h3 id="extraHead" hidden>原本沒排班的時間（會幫你開這段班）</h3>
-    <div id="extraList"></div>
     <p id="noTimes" hidden>這天沒有可約時段。請回去換日期或服務。</p>
     <button type="button" class="secondary" id="timesBack">返回，換日期或服務</button>
   </section>
@@ -186,7 +187,7 @@ summary:focus{outline:4px solid #ffb300;outline-offset:2px}
 </main>
 
 <script>
-const APP_VERSION = 'v1.10';
+const APP_VERSION = 'v1.11';
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
 
@@ -227,7 +228,7 @@ function setBusy(b) {
   st.busy = b;
   ['doBook','toConfirm','dOther','d0','d1','d2','toMine','doCancel','nowRefresh','targetSel'].forEach(function (id) { $(id).disabled = b; });
   ['toNow','toPlan'].forEach(function (id) { $(id).disabled = b || !homeBookable(); });
-  Array.prototype.forEach.call(document.querySelectorAll('#nowList button, #nowExtra button, #nowLater button, #nowAlt button'), function (x) { x.disabled = b; });   // 現場一鍵預約：送出中不能重複點
+  Array.prototype.forEach.call(document.querySelectorAll('#nowList button, #nowLater li button, #nowAlt button'), function (x) { x.disabled = b; });   // 現場一鍵預約：送出中不能重複點
 }
 function hmMin(hm) { const p = String(hm).split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); }
 function lastEventGet() { try { return localStorage.getItem(LAST_EVENT_KEY) || ''; } catch (e) { return ''; } }
@@ -254,9 +255,6 @@ function clientText(name) {
 }
 function whoseText() { return st.target ? '排在' + st.target.name + '的班上，' : ''; }
 function openWho() { return st.target ? st.target.name : '你'; }
-function extraHeadText() {   // askMode：先問對方；否則直接開班（自己或店長）
-  return st.askMode && st.target ? '原本沒排班的時間（要先問' + st.target.name + '，' + st.target.name + '同意才會約好）' : '原本沒排班的時間（會幫' + openWho() + '開這段班）';
-}
 function homeBookable() { return !!st.init && curEvents().length > 0 && (!st.target || st.target.ready); }
 function targetHintText() {
   if (!st.target) { return ''; }
@@ -269,7 +267,7 @@ function applyTarget(id) {
   if (id && !st.target) { $('targetSel').value = ''; }   // 找不到就回到我自己
   st.nowReqKey = ''; st.nowReqId = ''; st.nowTarget = null; st.dateTarget = null;     // 換對象：不沿用任何舊的查詢結果與重送碼
   nowClearTimes();
-  ['timeList', 'extraList'].forEach(function (x) { $(x).textContent = ''; });
+  $('timeList').textContent = ''; $('timesSummary').hidden = true;
   $('cname').value = ''; $('nowName').value = '';
   fillEvents(); ownPhoneShow();
   const hint = $('targetHint'), txt = targetHintText();
@@ -287,8 +285,6 @@ function fillEvents() {
     $('eventSel').value = st.target ? (st.target.defaultEventId || evs[0].id) : (st.init.defaultEventId || evs[0].id);
     $('nowEventSel').value = nowDefaultEventId();
   }
-  const who = openWho();
-  $('nowExtraHead').textContent = '原本沒排班的時間（會幫' + who + '開這段班）'; $('extraHead').textContent = '原本沒排班的時間（會幫' + who + '開這段班）';
 }
 function targetChanged() {   // 查詢時的對象和現在選的不一致：不送出，回首頁重來
   if (st.dateTarget !== null && st.dateTarget === tid()) { return false; }   // null＝還沒查過時段，也算不一致
@@ -384,7 +380,7 @@ function demoApi(p) {
         } else if (tn) {
           resolve({ ok:true, times: p.target === '12' ? ['13:00','18:00'] : ['10:00','11:30','16:00'], extra:['09:00','21:00'], askMode:true, now:'00:00', today:today });
         } else {
-          resolve({ ok:true, times:['14:00','15:30','17:00','19:30'], extra:['09:00','09:30'], now:'00:00', today:today });
+          resolve({ ok:true, times:['20:15','20:20'], extra:['10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','20:30'], now:'00:00', today:today });   // v1.11 示範：重現 12/02 店長漏看 20:15 的情況
         }
       } else {
         const evs = tn ? (p.target === '12' ? [DEMO_EVENTS[1]] : DEMO_EVENTS) : DEMO_EVENTS;
@@ -469,28 +465,55 @@ function addMinText(hm, n) {
   const p = hm.split(':'), m = Number(p[0]) * 60 + Number(p[1]) + n;
   return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 }
+// v1.11 時間按鈕：開頭先講時間和類型（師傅常聽到開頭就滑走）。x＝要開班；tail＝附加說明（例如「10 分鐘後」）
+function slotButton(t, x, tail, onClick) {
+  const b = document.createElement('button'); b.type = 'button'; if (x) { b.className = 'secondary'; }
+  const kind = !x ? '班內' : (st.askMode && st.target ? '要開班，先問' + st.target.name : '要開班到 ' + addMinText(t, st.event.dur + (Number(st.event.buf) || 0)));
+  b.textContent = t + '，' + kind + (tail || '');
+  b.addEventListener('click', onClick);
+  return b;
+}
+// v1.11 可收合段落：h3 裡只有一個按鈕（aria-expanded），下面是 ul 清單（報讀器會念第幾個、共幾個）；收合用 hidden，報讀器滑不到
+let grpSeq = 0;
+function makeGroup(box, label, buttons, open) {
+  grpSeq += 1;
+  const h = document.createElement('h3'); h.className = 'grp';
+  const tg = document.createElement('button'); tg.type = 'button'; tg.setAttribute('aria-controls', 'grp' + grpSeq);
+  const ar = document.createElement('span'); ar.className = 'arrow'; ar.setAttribute('aria-hidden', 'true');
+  const tx = document.createElement('span'); tx.textContent = label;
+  tg.appendChild(ar); tg.appendChild(tx); h.appendChild(tg);
+  const ul = document.createElement('ul'); ul.className = 'grpList'; ul.setAttribute('role', 'list'); ul.id = 'grp' + grpSeq;
+  buttons.forEach(function (b) { const li = document.createElement('li'); li.appendChild(b); ul.appendChild(li); });
+  const set = function (o) { tg.setAttribute('aria-expanded', o ? 'true' : 'false'); ar.textContent = o ? '▾' : '▸'; ul.hidden = !o; };
+  tg.addEventListener('click', function () { set(tg.getAttribute('aria-expanded') !== 'true'); });
+  set(!!open);
+  box.appendChild(h); box.appendChild(ul);
+  return set;
+}
 function renderTimes(times, extra) {
   $('h-times').textContent = ttl('第二步：選時段', '選時段');
   $('timesInfo').textContent = dateText(st.date) + '，' + st.event.name + ' ' + st.event.dur + ' 分鐘。';
+  // v1.11（店長 12/02 實測漏看 20:15）：班內和要開班的時間合成一條、照時間先後排；分早上／下午／晚上三段，段落標題是收合按鈕，
+  //   有班內時間的段落預設展開（整天都沒有班內時間就全部展開）；每個按鈕開頭先講時間和類型
   const box = $('timeList'); box.textContent = '';
-  times.forEach(function (t) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = t + ' 開始';
-    b.addEventListener('click', function () { chooseTime(t, false); });
-    box.appendChild(b);
+  const items = times.map(function (t) { return { t: t, x: false }; }).concat(extra.map(function (t) { return { t: t, x: true }; }))
+    .sort(function (p, q) { return p.t < q.t ? -1 : p.t > q.t ? 1 : 0; });
+  const nIn = times.length;
+  [['早上', 0, 720], ['下午', 720, 1080], ['晚上', 1080, 99999]].forEach(function (g) {
+    const list = items.filter(function (o) { const m = hmMin(o.t); return m >= g[1] && m < g[2]; });
+    if (!list.length) { return; }
+    const a = list.filter(function (o) { return !o.x; }).length, x = list.length - a;
+    const label = g[0] + '，' + [a ? '班內 ' + a + ' 個' : '', x ? '要開班 ' + x + ' 個' : ''].filter(Boolean).join('，');
+    makeGroup(box, label, list.map(function (o) { return slotButton(o.t, o.x, '', function () { chooseTime(o.t, o.x); }); }), nIn === 0 || a > 0);
   });
-  const xbox = $('extraList'); xbox.textContent = '';
-  const endOf = function (t) { return addMinText(t, st.event.dur + (Number(st.event.buf) || 0)); };
-  extra.forEach(function (t) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary';
-    b.textContent = (st.askMode && st.target) ? t + ' 開始，原本沒排班，先問' + st.target.name : t + ' 開始，原本沒排班，會幫' + openWho() + '開班到 ' + endOf(t);
-    b.addEventListener('click', function () { chooseTime(t, true); });
-    xbox.appendChild(b);
-  });
-  $('extraHead').hidden = extra.length === 0; $('extraHead').textContent = extraHeadText();
   const total = times.length + extra.length;
+  const sum = $('timesSummary');
+  sum.hidden = total === 0;
+  sum.textContent = nIn ? '班內可約：' + times.join('、') + '。' + (extra.length ? '另有 ' + extra.length + ' 個要開班的時間。' : '')
+    : '這天班內沒有可約時間，另有 ' + extra.length + ' 個要開班的時間，都已展開。';
   $('noTimes').hidden = total > 0;
   show('times');
-  announce(total ? '找到 ' + times.length + ' 個可約時段' + (extra.length ? '，另有 ' + extra.length + ' 個沒排班的時間可開班' : '') : '這天沒有可約時段');
+  announce(total ? '找到 ' + times.length + ' 個班內時間' + (extra.length ? '，另有 ' + extra.length + ' 個要開班的時間' : '') : '這天沒有可約時段');
 }
 function chooseTime(t, isOpen) {
   if (targetChanged()) { return; }
@@ -580,8 +603,8 @@ async function loadNow(first) {
 }
 function nowClearTimes() {
   st.event = null; st.nowTarget = null;
-  ['nowList', 'nowExtra', 'nowLater', 'nowAlt'].forEach(function (id) { $(id).textContent = ''; });
-  $('nowSummary').hidden = true; $('nowMore').hidden = true; $('nowExtraHead').hidden = true; $('nowAltHead').hidden = true;
+  ['nowList', 'nowLater', 'nowAlt'].forEach(function (id) { $(id).textContent = ''; });
+  $('nowSummary').hidden = true; $('nowAltHead').hidden = true;
 }
 // v1.9：選的服務今天排不下時，列出還來得及的服務（照後台順序），按一下就換成那個服務並重查
 function renderNowAlts(alts, nowMin) {
@@ -609,35 +632,31 @@ function renderNow(times, extra, nowHm, first, alts) {
   const after = function (m) { return m <= 60 ? '，' + m + ' 分鐘後' : ''; };
   const ok = times.filter(function (t) { return keep(t) && hmMin(t) % 5 === 0; });
   const ex = extra.filter(keep);
-  const endOf = function (t) { return addMinText(t, st.event.dur + (Number(st.event.buf) || 0)); };
   const near = function (t) { return hmMin(t) <= nearMax; };
-  const mk = function (box, list, secondary) {
-    list.forEach(function (t) {
-      const b = document.createElement('button'); b.type = 'button'; if (secondary) { b.className = 'secondary'; }
-      const ask = secondary && st.askMode && !!st.target;
-      b.textContent = t + after(hmMin(t) - nowMin) + (secondary ? (ask ? '，原本沒排班，先問' + st.target.name : '，原本沒排班，會幫' + openWho() + '開班到 ' + endOf(t)) : '');
-      b.addEventListener('click', function () { if (ask) { nowAsk(t); } else { nowBook(t); } });
-      box.appendChild(b);
-    });
+  // v1.11：班內和要開班的時間合成一條照時間排；按鈕開頭先講時間和類型，1 小時內再加「幾分鐘後」
+  const mk = function (o) {
+    const ask = o.x && st.askMode && !!st.target;
+    const b = slotButton(o.t, o.x, after(hmMin(o.t) - nowMin), function () { if (ask) { nowAsk(o.t); } else { nowBook(o.t); } });
+    const li = document.createElement('li'); li.appendChild(b); return li;
   };
-  ['nowList', 'nowExtra', 'nowLater'].forEach(function (id) { $(id).textContent = ''; });
-  const nearOk = ok.filter(near), nearEx = ex.filter(near);
-  const laterAll = ok.filter(function (t) { return !near(t); }).map(function (t) { return { t: t, x: false }; })
-    .concat(ex.filter(function (t) { return !near(t); }).map(function (t) { return { t: t, x: true }; }))
+  ['nowList', 'nowLater'].forEach(function (id) { $(id).textContent = ''; });
+  const all = ok.map(function (t) { return { t: t, x: false }; }).concat(ex.map(function (t) { return { t: t, x: true }; }))
     .sort(function (p, q) { return p.t < q.t ? -1 : p.t > q.t ? 1 : 0; });
-  mk($('nowList'), nearOk, false); mk($('nowExtra'), nearEx, true);
-  laterAll.forEach(function (o) { mk($('nowLater'), [o.t], o.x); });
-  $('nowExtraHead').hidden = nearEx.length === 0; $('nowExtraHead').textContent = extraHeadText();
-  const nearN = nearOk.length + nearEx.length, nearAll = nearOk.concat(nearEx).sort(), total = nearN + laterAll.length;
+  const nearAll = all.filter(function (o) { return near(o.t); }), laterAll = all.filter(function (o) { return !near(o.t); });
+  nearAll.forEach(function (o) { $('nowList').appendChild(mk(o)); });
+  $('nowList').hidden = nearAll.length === 0;   // 空清單不讓報讀器摸到
+  const nearN = nearAll.length, total = all.length;
+  if (laterAll.length) {
+    const la = laterAll.filter(function (o) { return !o.x; }).length, lx = laterAll.length - la;
+    const label = '更晚的時間，' + [la ? '班內 ' + la + ' 個' : '', lx ? '要開班 ' + lx + ' 個' : ''].filter(Boolean).join('，') + '，' + laterAll[0].t + ' 到 ' + laterAll[laterAll.length - 1].t;
+    makeGroup($('nowLater'), label, laterAll.map(function (o) { return mk(o).firstChild; }), nearN === 0);   // 1 小時內沒有 → 預設展開；否則預設收合
+  }
   const altN = total > 0 ? renderNowAlts([], nowMin) : renderNowAlts(alts, nowMin);
   $('noNow').hidden = total > 0;
   $('noNow').textContent = altN ? '「' + st.event.name + '」今天排不下了。下面是還來得及的服務，按一下就換過去。' : '今天沒有可以約的時間了。可以換服務，或按下面「重新查詢時間」；也可以返回首頁，改約其他日期。';
-  const sum = $('nowSummary'), det = $('nowMore');
+  const sum = $('nowSummary');
   sum.hidden = total === 0;
-  sum.textContent = nearN ? '1 小時內有 ' + nearN + ' 個可約時間，最早 ' + nearAll[0] + (laterAll.length ? '；更晚的時間在下方收合區' : '') : '1 小時內沒有可約時間' + (laterAll.length ? '；更晚的時間在下方，已展開' : '');
-  det.hidden = laterAll.length === 0;
-  det.open = laterAll.length > 0 && nearN === 0;   // 1 小時內沒有 → 預設展開；否則預設收合
-  $('nowMoreSum').textContent = laterAll.length ? '更晚的時間（共 ' + laterAll.length + ' 個，' + laterAll[0].t + ' 到 ' + laterAll[laterAll.length - 1].t + '）' : '';
+  sum.textContent = nearN ? '1 小時內有 ' + nearN + ' 個可約時間，最早 ' + nearAll[0].t + (laterAll.length ? '；更晚的時間在下方收合區' : '') : '1 小時內沒有可約時間' + (laterAll.length ? '；更晚的時間在下方，已展開' : '');
   $('nowInfo').textContent = '現在是 ' + nowHm + '。' + (st.target ? '下面是' + st.target.name + '今天還能約的時間，' : '下面列出今天還能約的時間，') + '按任何一個時間，會立刻約好，不再確認。';
   if (first) { show('now'); }
   if (!total) { announce(altN ? '這個服務今天排不下了，有 ' + altN + ' 個還來得及的服務，在下方' : '今天沒有可約的時間了'); }
