@@ -256,11 +256,36 @@ h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
     <button type="button" id="rptPull">拉回修改</button>
     <button type="button" class="secondary" id="rptNext" hidden></button>
   </section>
+  <!-- v1.14 我的收入（?p=income）：只能看。由上而下：結果句、（店長才有）前往核銷、本週、上週、更早沒結、現金 -->
+  <section id="s-income" hidden>
+    <h2 tabindex="-1" id="incDone" class="rptDone" hidden></h2>
+    <button type="button" class="secondary" id="incToSettle" hidden>開啟店長核銷（收現金、結算）</button>
+    <div id="incBody"></div>
+    <button type="button" id="incReload">重新整理</button>
+  </section>
+  <!-- v1.14 店長核銷（?p=settle）：由上而下：結果句、取消剛才那筆、收現金、結算（選週、總結、每位師傅） -->
+  <section id="s-settle" hidden>
+    <h2 tabindex="-1" id="setDone" class="rptDone" hidden></h2>
+    <button type="button" class="secondary" id="setUndo" hidden></button>
+    <p id="setNote" hidden></p>
+    <h2 id="setCashH">收現金</h2>
+    <div id="setCash"></div>
+    <h2 id="setWeekH">結算</h2>
+    <fieldset>
+      <legend>看哪一週</legend>
+      <div id="setWeeks"></div>
+    </fieldset>
+    <p id="setSummary"></p>
+    <div id="setList"></div>
+    <button type="button" id="setReload">重新整理</button>
+    <button type="button" class="secondary" id="setToIncome">看我的收入</button>
+  </section>
   <p class="verfoot" id="verFoot" hidden></p>
 </main>
 
 <script>
-const APP_VERSION = 'v1.13';   // v1.13（12/06）：回報網頁驗收必修——不確定時沿用送出碼、被拒保留勾選、失敗說明照實、存檔逾時 40 秒
+const APP_VERSION = 'v1.14';   // v1.14（12/06）：新增「我的收入」（?p=income）與「店長核銷」（?p=settle）網頁
+// 舊註記：   // v1.13（12/06）：回報網頁驗收必修——不確定時沿用送出碼、被拒保留勾選、失敗說明照實、存檔逾時 40 秒
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
 
@@ -268,7 +293,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nV
 const DEMO = /[?&]demo=1(&|$)/.test(location.search) || /(^#|[#&])demo(=1)?(&|$)/.test(location.hash);
 const WD = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const $ = function (id) { return document.getElementById(id); };
-const STEPS = ['loading','fatal','home','date','now','times','client','confirm','result','mine','cancel','cresult','report'];
+const STEPS = ['loading','fatal','home','date','now','times','client','confirm','result','mine','cancel','cresult','report','income','settle'];
 // v1.12 今日回報：網址帶 ?p=report（LIFF 登入後參數可能被放進 liff.state，兩種都認）。沒有這個參數時，整個頁面的行為和 v1.11 完全一樣
 const REPORT = (function () {
   try {
@@ -276,6 +301,14 @@ const REPORT = (function () {
     return q.get('p') === 'report' || /(^|[?&])p=report(&|$)/.test(q.get('liff.state') || '');
   } catch (e) { return false; }
 })();
+const PAGE_P = (function () {   // v1.14：?p=income／?p=settle（LIFF 登入後可能在 liff.state 裡）
+  try {
+    const q = new URLSearchParams(location.search);
+    const m = (q.get('liff.state') || '').match(/(^|[?&])p=(income|settle)(&|$)/);
+    return /^(income|settle)$/.test(q.get('p') || '') ? q.get('p') : (m ? m[2] : '');
+  } catch (e) { return ''; }
+})();
+const INCOME = PAGE_P === 'income', SETTLE = PAGE_P === 'settle';
 const SLOW_MSG = '網路太慢，沒有回應。請再試一次。';
 const VIEW_MINE = (function () {
   try {
@@ -291,8 +324,13 @@ const LAST_EVENT_KEY = 'mgLastProxyEvent';
 if (REPORT) {   // 今日回報：標題之後會換成「今日回報：12月6日（日）」，版本號放頁面最底部小字
   document.body.classList.add('rpt'); document.title = '今日回報'; $('h1').firstChild.nodeValue = '今日回報'; $('h1').tabIndex = -1;
   $('verFoot').textContent = '版本 ' + APP_VERSION; $('verFoot').hidden = false;
+} else if (INCOME || SETTLE) {   // v1.14：我的收入、店長核銷，版本號同樣放最底部
+  const t0 = INCOME ? '我的收入' : '店長核銷';
+  document.body.classList.add('rpt'); document.title = t0; $('h1').firstChild.nodeValue = t0; $('h1').tabIndex = -1;
+  $('verFoot').textContent = '版本 ' + APP_VERSION; $('verFoot').hidden = false;
+  $('rptRetry').textContent = '重新載入' + t0;
 } else { $('ver').textContent = APP_VERSION; }
-if (DEMO) { $('demoBar').hidden = false; if (REPORT) { $('demoBar').textContent = '示範模式：資料都是假的，不會真的記帳。'; } }
+if (DEMO) { $('demoBar').hidden = false; if (REPORT || INCOME || SETTLE) { $('demoBar').textContent = '示範模式：資料都是假的，不會真的記帳。'; } }
 
 // ---------- 小工具 ----------
 function show(step) {
@@ -421,7 +459,8 @@ function demoApi(p) {
   return new Promise(function (resolve) {
     setTimeout(function () {
       const today = ymd(new Date());
-      if (p.action === 'rptLoad' || p.action === 'rptSave' || p.action === 'rptPull') { resolve(demoRptApi(p)); return; }   // v1.12 今日回報示範
+      if (p.action === 'rptLoad' || p.action === 'rptSave' || p.action === 'rptPull') { resolve(demoRptApi(p)); return; }
+      if (/^(incLoad|own)/.test(p.action)) { resolve(demoPageApi(p)); return; }   // v1.14 我的收入、核銷示範   // v1.12 今日回報示範
       const tn = p.target ? DEMO_TARGETS[p.target] : '';
       if (p.target && !tn) { resolve({ ok:false, msg:'你沒有幫這位師傅約的權限（可能已被取消），請回到首頁重新選擇。' }); return; }
       if (p.action === 'init') {
@@ -494,15 +533,17 @@ async function start() {
     if (!LIFF_ID) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
     try {
       await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
-      if (REPORT) {   // 今日回報：LIFF 初始化 20 秒沒回應就說明，不能卡著不動
+      if (REPORT || INCOME || SETTLE) {   // 今日回報、我的收入、核銷：LIFF 初始化 20 秒沒回應就說明，不能卡著不動
         await Promise.race([liff.init({ liffId: LIFF_ID }), new Promise(function (ok, bad) { setTimeout(function () { bad(new Error('timeout')); }, 20000); })]);
       } else { await liff.init({ liffId: LIFF_ID }); }
       if (!liff.isInClient()) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
       if (!liff.isLoggedIn()) { liff.login(); return; }
       st.idToken = liff.getIDToken() || '';
       if (!st.idToken) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
-    } catch (e) { return (REPORT && e && e.message === 'timeout') ? rptFatal(SLOW_MSG) : fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
+    } catch (e) { return ((REPORT || INCOME || SETTLE) && e && e.message === 'timeout') ? rptFatal(SLOW_MSG) : fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
   }
+  if (INCOME) { return loadIncome(); }   // v1.14
+  if (SETTLE) { return loadSettle(); }
   if (REPORT) { return loadReport(); }   // 今日回報不需要 init（不載入服務清單與幫約對象）
   const r = await api({ action:'init' });
   if (!r.ok) { return fatal(r.msg || '無法載入，請稍後再試。'); }
@@ -1269,12 +1310,271 @@ $('rptSubmit').addEventListener('click', function () { rptSend(true); });
 $('rptSave').addEventListener('click', function () { rptSend(false); });
 $('rptPull').addEventListener('click', rptPull);
 $('rptNext').addEventListener('click', loadReport);
-$('rptRetry').addEventListener('click', loadReport);
+$('rptRetry').addEventListener('click', function () { if (INCOME) { loadIncome(); } else if (SETTLE) { loadSettle(); } else { loadReport(); } });
+// v1.14 我的收入、店長核銷
+$('incReload').addEventListener('click', function () { loadIncome('已重新整理。'); });
+$('incToSettle').addEventListener('click', function () { location.href = pageUrl('settle'); });
+$('setReload').addEventListener('click', function () { clearErr(); pageDoneClear('setDone'); loadSettle(); });
+$('setToIncome').addEventListener('click', function () { location.href = pageUrl('income'); });
+$('setUndo').addEventListener('click', setUndo);
 $('rptWalkToggle').addEventListener('click', function () { rptToggle('rptWalkToggle', 'rptWalkBody'); });
 $('rptAdjToggle').addEventListener('click', function () { rptToggle('rptAdjToggle', 'rptAdjBody'); });
 $('rptWalkAdd').addEventListener('click', rptWalkAdd);
 $('rptAdjAdd').addEventListener('click', rptAdjAdd);
 document.querySelectorAll('input[name="rptKind"]').forEach(function (i) { i.addEventListener('change', rptKindShow); });
+
+// ================= v1.14 我的收入（?p=income）與店長核銷（?p=settle） =================
+// 都是「開頁抓一次」；店長每做一個動作，後端回傳做完後的整頁，畫面整個重畫，結果句放最上面並把焦點移過去。
+function money(n) { return String(Math.round(Number(n) * 100) / 100); }
+function signWords(n) { return (n < 0 ? '減 ' : '加 ') + money(Math.abs(n)) + ' 元'; }
+function ymdText(ymd) { const m = String(ymd).match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? Number(m[1]) + '月' + Number(m[2]) + '日' : String(ymd); }
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined && text !== null) { e.textContent = text; } if (cls) { e.className = cls; } return e; }
+function pageApi(payload) { return api(payload, { timeout: /Load$/.test(payload.action) ? 30000 : 40000, slow:SLOW_MSG }); }
+function pageDone(id, msg) { const h = $(id); h.textContent = msg; h.hidden = false; window.scrollTo(0, 0); h.focus(); }
+function pageDoneClear(id) { const h = $(id); h.textContent = ''; h.hidden = true; }
+function pageUrl(p) { return location.pathname + '?p=' + p + (DEMO ? '&demo=1' : ''); }
+function focusH1() { setTimeout(function () { $('h1').focus(); }, 60); }
+
+// ---------- 我的收入 ----------
+async function loadIncome(keepMsg) {
+  $('rptRetry').hidden = true;
+  if (!keepMsg) { pageDoneClear('incDone'); }
+  if (!$('s-income').hidden && keepMsg) { /* 重新整理：留在原畫面 */ } else { show('loading'); }
+  const r = await pageApi({ action:'incLoad' });
+  if (!r.ok) { return rptFatal(r.msg || '無法載入，請稍後再試。'); }
+  show('income'); incRender(r.data);
+  if (keepMsg) { pageDone('incDone', keepMsg); } else { focusH1(); }
+}
+function incWeekBlock(w) {
+  const box = el('div');
+  box.appendChild(el('h2', w.name + '：' + ymdText(w.start) + '到' + ymdText(w.end)));
+  const sent = w.days.filter(function (d) { return d.sent; });
+  const p = [];
+  if (!w.days.length && !w.adj.length) { p.push('這週還沒有回報。'); }
+  else {
+    p.push(sent.length ? '已送出 ' + w.sentDays + ' 天，共 ' + money(w.sticks) + ' 支，應得 ' + money(w.total) + ' 元。' : '這週還沒有送出的天。');
+    if (w.paid.count) { p.push('店長已轉帳 ' + money(w.paid.amount) + ' 元' + (w.paid.at ? '（' + ymdText(w.paid.at.slice(0, 10)) + ' ' + w.paid.at.slice(11, 16) + '）' : '') + '。'); }
+    if (sent.length) { p.push(w.openTotal === 0 ? '這週都結算了。' : (w.settledTotal ? '還沒結算 ' + money(w.openTotal) + ' 元。' : '還沒結算。')); }
+    if (w.unsentDays.length) { p.push('還有 ' + w.unsentDays.length + ' 天沒送出（' + w.unsentDays.map(ymdText).join('、') + '），送出後才會算進去。'); }
+  }
+  box.appendChild(el('p', p.join('')));
+  if (sent.length && (w.adjTotal !== 0 || w.noShow !== 0)) {
+    const parts = ['按摩 ' + money(w.commission) + ' 元'];
+    if (w.adjTotal !== 0) { parts.push('小費、代付、代墊等 ' + signWords(w.adjTotal)); }
+    if (w.noShow !== 0) { parts.push('no show 補貼 ' + signWords(w.noShow)); }
+    box.appendChild(el('p', '應得的組成：' + parts.join('；') + '。'));
+  }
+  if (w.days.length) {
+    box.appendChild(el('h3', w.name + '每天'));
+    const ul = el('ul', null, 'grpList'); ul.setAttribute('role', 'list');
+    w.days.forEach(function (d) {
+      let t = ymdText(d.ymd) + '（' + d.wd + '）';
+      if (!d.sent) { t += '還沒送出。'; }
+      else {
+        t += money(d.sticks) + ' 支，' + money(d.amount) + ' 元，' + (d.settled ? '已結算' : '還沒結算');
+        if (d.cash > 0) { t += '，現金 ' + money(d.cash) + ' 元' + (d.cashState.indexOf('已收') === 0 ? '已交給店長' : '還沒交'); }
+        t += '。';
+      }
+      ul.appendChild(el('li', t));
+    });
+    box.appendChild(ul);
+  }
+  if (w.adj.length) {
+    box.appendChild(el('h3', w.name + '小費、代付、代墊'));
+    const ul = el('ul', null, 'grpList'); ul.setAttribute('role', 'list');
+    w.adj.forEach(function (a) { ul.appendChild(el('li', ymdText(a.ymd) + ' ' + a.label + '，' + signWords(a.amount) + '，' + (a.settled ? '已結算' : '還沒結算') + '。')); });
+    box.appendChild(ul);
+  }
+  if (w.unsentAdj) { box.appendChild(el('p', '另有 ' + w.unsentAdj + ' 筆小費、代付、代墊記在還沒送出的天，送出後才算。')); }
+  return box;
+}
+function incRender(d) {
+  $('incToSettle').hidden = !d.isOwner;
+  const body = $('incBody'); body.textContent = '';
+  body.appendChild(el('p', d.name + '，以下金額和店長結算用的是同一份帳本。'));
+  d.weeks.forEach(function (w) { body.appendChild(incWeekBlock(w)); });
+  if (d.older && d.older.days) {
+    body.appendChild(el('h2', '更早還沒結算的'));
+    body.appendChild(el('p', '還有 ' + d.older.days + ' 天已送出、還沒結算，共 ' + money(d.older.amount) + ' 元（' + d.older.list.map(ymdText).join('、') + '）。店長下次結算會一起算。'));
+  }
+  body.appendChild(el('h2', '手上的現金'));
+  body.appendChild(el('p', d.cash.total > 0 ? '還沒交給店長的現金 ' + money(d.cash.total) + ' 元（' + d.cash.items.map(function (it) { return ymdText(it.ymd) + ' ' + money(it.amount) + ' 元'; }).join('、') + '）。現金交回後店長才會結算。' : '現金都交給店長了。'));
+  body.appendChild(el('p', '這頁只能看。要改回報，請用「今日回報」；有問題請找店長。', 'hint'));
+}
+
+// ---------- 店長核銷 ----------
+const sp = { data:null, undo:null, busy:false };
+async function loadSettle(start, keepMsg) {
+  $('rptRetry').hidden = true;
+  const quiet = !$('s-settle').hidden;
+  if (!quiet) { show('loading'); }
+  if (quiet) { setBusy(true, null, '載入中…'); }
+  const r = await pageApi({ action:'ownLoad', start: start || (sp.data ? sp.data.start : '') });
+  if (quiet) { setBusy(false); }
+  if (!r.ok) {
+    if (quiet) { return showErr(r.msg || '無法載入，請再按一次重新整理。'); }
+    return rptFatal(r.msg || '無法載入，請稍後再試。');
+  }
+  if (!quiet) { show('settle'); }
+  setRender(r.data);
+  if (keepMsg === 'WEEK') { pageDone('setDone', '現在看' + r.data.weekName + '（' + r.data.weekLabel + '）。' + r.data.summary); }
+  else if (keepMsg) { pageDone('setDone', keepMsg); } else if (!quiet) { focusH1(); } else { pageDone('setDone', '已重新整理。' + r.data.summary); }
+}
+function setBusy(on, btn, label) {
+  sp.busy = on;
+  document.querySelectorAll('#s-settle button, #s-settle input').forEach(function (x) {
+    if (on) { x.dataset.was = x.disabled ? '1' : '0'; x.disabled = true; } else { x.disabled = x.dataset.was === '1'; }
+  });
+  if (on && btn) { btn.dataset.old = btn.textContent; btn.textContent = label; }
+  if (!on) { document.querySelectorAll('#s-settle button[data-old]').forEach(function (b) { b.textContent = b.dataset.old; delete b.dataset.old; }); }
+}
+function setRender(d) {
+  sp.data = d;
+  $('setNote').textContent = d.note || ''; $('setNote').hidden = !d.note;
+  const ub = $('setUndo');
+  if (sp.undo) { ub.textContent = sp.undo.kind === 'cash' ? '取消剛才收' + sp.undo.name + '的現金' : '取消剛才' + sp.undo.name + '的已轉帳'; ub.hidden = false; } else { ub.hidden = true; }
+  // 收現金
+  const cb = $('setCash'); cb.textContent = '';
+  if (!d.cash.length) { cb.appendChild(el('p', '沒有要收的現金。')); }
+  d.cash.forEach(function (g) {
+    const card = el('div', null, 'card');
+    card.appendChild(el('h3', g.label));
+    card.appendChild(el('p', g.detail));
+    const ok = el('button', '收到' + g.name + ' ' + money(g.total) + ' 元'); ok.type = 'button';
+    ok.addEventListener('click', function () { setAct({ action:'ownCash', unit:g.unitId, sig:g.sig }, ok); });
+    card.appendChild(ok);
+    const tg = el('button', g.name + '實收金額不一樣', 'secondary'); tg.type = 'button';
+    const boxId = 'actBox' + g.unitId;
+    tg.setAttribute('aria-expanded', 'false'); tg.setAttribute('aria-controls', boxId);
+    const box = el('div'); box.id = boxId; box.hidden = true;
+    const lb = el('label', '實際收到' + g.name + '多少元'); lb.htmlFor = 'act' + g.unitId;
+    const inp = el('input'); inp.type = 'text'; inp.id = 'act' + g.unitId; inp.inputMode = 'numeric'; inp.autocomplete = 'off'; inp.maxLength = 8;
+    const go = el('button', '記下實收金額'); go.type = 'button';
+    go.addEventListener('click', function () {
+      const v = inp.value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[\s,，]/g, '').replace(/[元塊]$/, '');
+      if (!/^\d{1,6}$/.test(v)) { showErr('實收金額請填數字，例如 1200。'); return; }   // 焦點留在錯誤訊息，報讀器會念
+      setAct({ action:'ownCash', unit:g.unitId, sig:g.sig, actual:v }, go);
+    });
+    tg.addEventListener('click', function () { const open = box.hidden; box.hidden = !open; tg.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { inp.focus(); } });
+    box.appendChild(lb); box.appendChild(inp); box.appendChild(go);
+    card.appendChild(tg); card.appendChild(box);
+    cb.appendChild(card);
+  });
+  // 結算
+  $('setWeekH').textContent = '結算：' + d.weekName + '（' + d.weekLabel + '）';
+  const wb = $('setWeeks'); wb.textContent = '';
+  d.weeks.forEach(function (w, i) {
+    const lb = el('label', null, 'chk'); const id = 'wk' + i; lb.htmlFor = id;
+    const r = el('input'); r.type = 'radio'; r.name = 'setWeek'; r.id = id; r.value = w.start; r.checked = w.start === d.start;
+    r.addEventListener('change', function () { if (r.checked && !sp.busy) { sp.undo = null; loadSettle(w.start, 'WEEK'); } });
+    lb.appendChild(r); lb.appendChild(document.createTextNode(w.label)); wb.appendChild(lb);
+  });
+  $('setSummary').textContent = d.summary;
+  const lb = $('setList'); lb.textContent = '';
+  d.list.forEach(function (g) {
+    const card = el('div', null, 'card');
+    card.appendChild(el('h3', g.label));
+    if (g.notes && g.notes.length) { card.appendChild(el('p', '提醒：' + g.notes.join(''))); }
+    if (g.canPay) {
+      const b = el('button', g.payable < 0 ? g.name + '已結清，要給店長 ' + money(-g.payable) + ' 元' : g.name + '已轉帳 ' + money(g.payable) + ' 元'); b.type = 'button';
+      b.addEventListener('click', function () { setAct({ action:'ownPay', unit:g.unitId, sig:g.sig }, b); });
+      card.appendChild(b);
+    }
+    const det = el('details'); const sm = el('summary', '看' + g.name + '的明細，可複製傳給師傅'); det.appendChild(sm);
+    const pre = el('p', g.detail); pre.style.whiteSpace = 'pre-line'; det.appendChild(pre);
+    const cp = el('button', '複製' + g.name + '的明細', 'secondary'); cp.type = 'button';
+    cp.addEventListener('click', function () { copyText(g.detail, g.name); });
+    det.appendChild(cp);
+    card.appendChild(det);
+    lb.appendChild(card);
+  });
+}
+async function setAct(payload, btn) {
+  if (sp.busy) { return; }
+  payload.start = sp.data ? sp.data.start : '';
+  clearErr(); pageDoneClear('setDone');
+  setBusy(true, btn, '處理中…');
+  const r = await pageApi(payload);
+  setBusy(false);
+  if (r.ok && r.result) {
+    sp.undo = r.result.undo || null;
+    if (r.result.data) { setRender(r.result.data); }
+    pageDone('setDone', r.result.msg);
+    return;
+  }
+  if (r.data) { sp.undo = null; setRender(r.data); pageDone('setDone', r.msg); return; }   // 後端沒記（例如金額剛變動），已帶新畫面
+  if (r.net) { return showErr('不確定有沒有記好。請按「重新整理」看最新狀態；重按也不會重複記。'); }
+  showErr(r.msg || '沒有記成功，請再試一次。');
+}
+async function setUndo() {
+  const u = sp.undo; if (!u || sp.busy) { return; }
+  const payload = u.kind === 'cash' ? { action:'ownCashUndo', unit:u.unit, stamp:u.stamp, adj:u.adj } : { action:'ownPayUndo', unit:u.unit, stamp:u.stamp };
+  sp.undo = null;
+  await setAct(payload, $('setUndo'));
+}
+function copyText(text, name) {
+  const done = function () { announce('已複製' + name + '的明細，可以到 LINE 貼給師傅。'); };
+  const fallback = function () {
+    const ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    if (ok) { done(); } else { showErr('這支手機不能自動複製。請打開明細，長按文字自己複製。'); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+}
+
+// ---------- 示範資料（假的） ----------
+const demoSet = (function () {
+  const st0 = { cash: [{ unitId:'11', name:'椰子', total:1200, count:2, items:[{ ymd:'2026-12-02', amount:600 }, { ymd:'2026-12-03', amount:600 }] }],
+    people: [{ unitId:'11', name:'椰子', payable:3370, paid:false }, { unitId:'12', name:'小花', payable:-80, paid:false }, { unitId:'21', name:'云云', payable:2100, paid:true }] };
+  return st0;
+})();
+function demoSettleData(start) {
+  const s = demoSet, hold = {};
+  s.cash.forEach(function (g) { hold[g.unitId] = g.total; });
+  const st1 = start === '2026-11-23' ? '2026-11-23' : '2026-11-30', en = st1 === '2026-11-23' ? '2026-11-29' : '2026-12-06';
+  return { today:'2026-12-06', start:st1, end:en, weekLabel: ymdText(st1) + '到' + ymdText(en), weekName: st1 === '2026-11-30' ? '本週' : '上週', note:'',
+    weeks:[{ start:'2026-11-30', label:'本週（11月30日到12月6日）' }, { start:'2026-11-23', label:'上週（11月23日到11月29日）' }],
+    cash: s.cash.map(function (g) { return { unitId:g.unitId, name:g.name, total:g.total, count:g.count, sig:'demo', label:g.name + '，共 ' + g.total + ' 元，' + g.count + ' 天', detail:g.name + '現金共 ' + g.total + ' 元：' + g.items.map(function (it) { return ymdText(it.ymd) + ' ' + it.amount + ' 元'; }).join('、') + '。' }; }),
+    summary: st1 === '2026-11-23' ? '上週 這週都結完了。' : '本週 可結 ' + s.people.filter(function (p) { return !p.paid && !hold[p.unitId]; }).length + ' 位。',
+    list: st1 === '2026-11-23' ? [] : s.people.map(function (p) {
+      const h = hold[p.unitId] > 0;
+      return { unitId:p.unitId, name:p.name, label: h ? p.name + '，現金未交 ' + hold[p.unitId] + ' 元，先不結' : (p.paid ? p.name + '，已轉帳' : p.name + (p.payable < 0 ? '，要給店長 ' + (-p.payable) + ' 元' : '，應付 ' + p.payable + ' 元')),
+        notes: p.unitId === '11' ? ['有 1 支沒預約，請核對。'] : [], detail: p.name + ' 本週結算（11月30日到12月6日）\n12月2日（三）8 支。\n七成：8 支乘 70 元，560 元。\n轉帳 ' + p.payable + ' 元。',
+        canPay: !h && !p.paid, paid: p.paid, hold: h, sig:'demo', payable:p.payable };
+    }) };
+}
+function demoPageApi(p) {
+  if (p.action === 'incLoad') {
+    return { ok:true, data:{ name:'云云', today:'2026-12-06', isOwner:true, weeks:[
+      { key:'this', name:'本週', start:'2026-11-30', end:'2026-12-06', days:[
+          { ymd:'2026-12-01', wd:'二', sticks:8, amount:560, sent:true, settled:false, cash:600, cashState:'未收' },
+          { ymd:'2026-12-03', wd:'四', sticks:6, amount:450, sent:true, settled:false, cash:0, cashState:'無現金' },
+          { ymd:'2026-12-06', wd:'日', sticks:4, amount:280, sent:false, settled:false, cash:0, cashState:'' }],
+        adj:[{ ymd:'2026-12-03', label:'小費', amount:200, settled:false }, { ymd:'2026-12-03', label:'店長代付（午餐）', amount:-120, settled:false }],
+        noShow:0, commission:1010, adjTotal:80, total:1090, settledTotal:0, openTotal:1090, sentDays:2, sticks:14, unsentDays:['2026-12-06'], unsentAdj:0, paid:{ count:0, amount:0, at:'' } },
+      { key:'last', name:'上週', start:'2026-11-23', end:'2026-11-29', days:[], adj:[], noShow:0, commission:0, adjTotal:0, total:0, settledTotal:0, openTotal:0, sentDays:0, sticks:0, unsentDays:[], unsentAdj:0, paid:{ count:0, amount:0, at:'' } }],
+      older:{ days:0, amount:0, list:[] }, cash:{ total:600, items:[{ ymd:'2026-12-01', amount:600 }] } } };
+  }
+  if (p.action === 'ownLoad') { return { ok:true, data: demoSettleData(p.start) }; }
+  const s = demoSet;
+  if (p.action === 'ownCash') {
+    const g = s.cash.filter(function (x) { return x.unitId === p.unit; })[0];
+    if (!g) { return { ok:false, msg:'這位師傅已經沒有要收的現金了，可能剛才已經記過。畫面已更新。', data: demoSettleData(p.start) }; }
+    s.cash = s.cash.filter(function (x) { return x !== g; }); s.lastCash = g;
+    const act = p.actual === undefined ? g.total : Number(p.actual), dif = act - g.total;
+    return { ok:true, result:{ ok:true, msg: dif === 0 ? '已記：收到' + g.name + '現金 ' + act + ' 元。' : '已記：應收 ' + g.total + ' 元，實收 ' + act + ' 元，' + (dif < 0 ? '差 ' : '多 ') + Math.abs(dif) + ' 元，已記到加減項。', undo:{ kind:'cash', unit:g.unitId, stamp:'2026-12-06 21:00:00', adj:null, name:g.name }, data: demoSettleData(p.start) } };
+  }
+  if (p.action === 'ownCashUndo') { if (s.lastCash) { s.cash.push(s.lastCash); s.lastCash = null; } return { ok:true, result:{ ok:true, msg:'已取消剛才那筆收現金，2 天改回未收。', undo:null, data: demoSettleData(p.start) } }; }
+  if (p.action === 'ownPay') {
+    const q = s.people.filter(function (x) { return x.unitId === p.unit; })[0];
+    q.paid = true;
+    return { ok:true, result:{ ok:true, msg:'已記：' + q.name + (q.payable < 0 ? '結清，師傅要給店長 ' + (-q.payable) + ' 元。' : '已轉帳 ' + q.payable + ' 元。'), undo:{ kind:'pay', unit:q.unitId, stamp:'2026-12-06 21:01:00', name:q.name }, data: demoSettleData(p.start) } };
+  }
+  if (p.action === 'ownPayUndo') { const q = s.people.filter(function (x) { return x.unitId === p.unit; })[0]; q.paid = false; return { ok:true, result:{ ok:true, msg:'已取消剛才的已轉帳，1 天和加減項 0 筆改回未結。', undo:null, data: demoSettleData(p.start) } }; }
+  return { ok:false, msg:'示範模式不支援。' };
+}
 
 start();
 </script>
