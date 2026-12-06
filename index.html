@@ -316,7 +316,8 @@ h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
 </main>
 
 <script>
-const APP_VERSION = 'v1.20';   // v1.20（12/07）：店長核銷加「幫師傅回報」（店長代回報，函式前綴 px）與每位師傅「加客人沒來的補貼」（前綴 ns）；客人改顯示全名。
+const APP_VERSION = 'v1.21';   // v1.21（12/07）：今日回報拿掉「現金已交給店長」勾選框（店長裁示：送出後後端會告訴師傅手上還有多少現金沒交）；送出不再帶 claim。
+// v1.20 舊註解：   // v1.20（12/07）：店長核銷加「幫師傅回報」（店長代回報，函式前綴 px）與每位師傅「加客人沒來的補貼」（前綴 ns）；客人改顯示全名。
 // v1.19 舊註解：   // v1.19（12/07）：現金交付防呆——今日回報可勾「現金已交給店長」、我的收入「我已把現金交給店長」＋取消剛才；店長核銷「收到了／實收不一樣／已轉帳」先在卡片內確認、卡片寫「某某說已交」、頁尾「最近記錄」可取消；預約第一段 30 分鐘已在核心時間就隱藏「自帶客人」。
 // v1.18（12/07）：新增「請假」網頁（?p=leave）：選日期（可多天）→ 念店裡剩幾位上班＋溫情話 → 確認請假；已請的假可取消；示範 ?demo=1&p=leave。
 // 舊註解：   // v1.17（12/07）：核心時間更正（週六日 13:00 以後）＋跨進核心時間以 30 分鐘切段算自帶。
@@ -1105,7 +1106,7 @@ function rptSums() {
 }
 function rptClaimShow(cash) {   // v1.19 A：這天有現金、而且還能送出時，送出前可勾「已經交給店長」（只是提醒店長，不影響現金狀態）
   const edit = rp.data.state === 'edit';
-  $('rptClaimBox').hidden = !(edit && cash > 0) || pxSt.on;   // 代回報不記「師傅說已交」
+  $('rptClaimBox').hidden = true;   // v1.21 不再顯示（原本：!(edit && cash > 0) || pxSt.on）   // 代回報不記「師傅說已交」
   $('rptClaimTxt').textContent = '這 ' + rptNum(cash) + ' 元現金已經交給店長了';
   $('rptClaim').checked = !!rp.claim;
 }
@@ -1225,7 +1226,7 @@ function rptPayload(submit) {
   const d = rp.data, cash = [], own = [];
   d.clients.forEach(function (c) { if (rp.cashSel[c.id]) { cash.push(c.id); } if (c.canOwn && rp.ownSel[c.id]) { own.push(c.id); } });
   return { action:'rptSave', date:d.ymd, cash:cash, own:own, walk:rp.newWalk.map(function (w) { return { svc:w.svc, cash:w.cash }; }),
-    adj:rp.newAdj.map(function (a) { return { kind:a.kind, item:a.item, amt:a.amt }; }), submit:!!submit, claim:!!rp.claim };
+    adj:rp.newAdj.map(function (a) { return { kind:a.kind, item:a.item, amt:a.amt }; }), submit:!!submit };   // v1.21 不帶 claim＝帳本原本的「師傅說已交」不動
 }
 const RPT_BTNS = ['rptSubmit', 'rptSave', 'rptPull', 'rptNext', 'pxBack', 'rptWalkAdd', 'rptAdjAdd', 'rptWalkToggle', 'rptAdjToggle'];
 function rptBusy(on, label, which) {   // 送出／儲存中：按鈕改文字並停用，輸入也先停用（回來時恢復原本的停用狀態）
