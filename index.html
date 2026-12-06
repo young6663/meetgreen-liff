@@ -46,11 +46,29 @@ h3.grp button{display:flex;align-items:center;gap:10px;text-align:left;backgroun
 h3.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
 .grpList{list-style:none;margin:0;padding:0 0 0 6px}
 .demo{background:#fff3cd;color:#5a4500;padding:8px;border-radius:8px;font-size:17px;margin:8px 0}
+/* v1.12 今日回報（?p=report）：原生表單元件、大觸控；品牌色只在淺色模式套用（深色模式沿用原本的深色配色，避免奶茶色底配淺字看不清） */
+h1:focus{outline:3px solid var(--primary);outline-offset:4px}
+fieldset{border:2px solid var(--border);border-radius:12px;margin:14px 0;padding:6px 12px 10px}
+legend{font-size:22px;font-weight:bold;padding:0 6px}
+fieldset .chk{margin:4px 0;min-height:56px}
+h2.grp{margin:18px 0 4px;font-size:22px}
+h2.grp button{display:flex;align-items:center;gap:10px;text-align:left;background:var(--card);color:var(--fg);border:2px solid var(--border);margin:0}
+h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
+.rrow{display:flex;align-items:center;gap:8px}
+.rrow .chk{flex:1}
+.rrow button{width:auto;min-height:48px;margin:4px 0;font-size:18px}
+#rptAdjList li{margin:6px 0}
+.rptDone{background:var(--card);border:2px solid var(--border);border-radius:12px;padding:12px;font-size:22px}
+.verfoot{font-size:14px;color:var(--muted);text-align:center;margin:28px 0 8px}
+@media (prefers-color-scheme: light){
+  body.rpt{--primary:#0B512D;--border:#0B512D;--card:#FDE7D0;--on-primary:#ffffff}
+  body.rpt button:focus,body.rpt input:focus,body.rpt select:focus,body.rpt textarea:focus{outline-color:#D87903}
+}
 </style>
 </head>
 <body>
 <main>
-  <h1>幫客人預約<span class="ver" id="ver"></span></h1>
+  <h1 id="h1">幫客人預約<span class="ver" id="ver"></span></h1>
   <div class="demo" id="demoBar" hidden>示範模式：資料都是假的，不會真的預約。</div>
   <p id="err" class="err" tabindex="-1" hidden></p>
   <div id="live" class="sr" aria-live="polite"></div>
@@ -62,6 +80,7 @@ h3.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
   <section id="s-fatal" hidden>
     <h2 tabindex="-1" id="h-fatal">無法開啟</h2>
     <p id="fatalMsg"></p>
+    <button type="button" id="rptRetry" hidden>重新載入今日回報</button>
   </section>
 
   <section id="s-home" hidden>
@@ -184,10 +203,64 @@ h3.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
     <button type="button" id="cToMine">回到查看或取消預約</button>
     <button type="button" class="secondary" id="cClose">關閉</button>
   </section>
+
+  <!-- v1.12 今日回報（網址帶 ?p=report）。由上而下就是報讀器的滑動順序：結果句、狀態、摘要、付現金、自帶、補一筆、小費代付代墊、按鈕 -->
+  <section id="s-report" hidden>
+    <h2 tabindex="-1" id="rptDone" class="rptDone" hidden></h2>
+    <p id="rptStatus" hidden></p>
+    <p id="rptSummary"></p>
+    <fieldset id="rptCashBox">
+      <legend>哪幾位付現金？</legend>
+      <div id="rptCashList"></div>
+      <p id="rptCashSum"></p>
+    </fieldset>
+    <fieldset id="rptOwnBox" hidden>
+      <legend>哪幾位是自帶客人？</legend>
+      <div id="rptOwnList"></div>
+    </fieldset>
+    <h2 class="grp" id="rptWalkHead"><button type="button" id="rptWalkToggle" aria-expanded="false" aria-controls="rptWalkBody"><span class="arrow" aria-hidden="true">▸</span><span>補一筆沒約到的</span></button></h2>
+    <div id="rptWalkBody" hidden>
+      <fieldset>
+        <legend>補哪一種服務？</legend>
+        <div id="rptWalkSvc"></div>
+      </fieldset>
+      <label class="chk" for="rptWalkCash"><input type="checkbox" id="rptWalkCash">付現金</label>
+      <button type="button" id="rptWalkAdd">加入這筆</button>
+    </div>
+    <h2 class="grp" id="rptAdjHead"><button type="button" id="rptAdjToggle" aria-expanded="false" aria-controls="rptAdjBody"><span class="arrow" aria-hidden="true">▸</span><span>小費、代付、代墊</span></button></h2>
+    <div id="rptAdjBody" hidden>
+      <ul id="rptAdjList" class="grpList" role="list"></ul>
+      <div id="rptAdjForm">
+        <fieldset>
+          <legend>要記哪一種？</legend>
+          <label class="chk" for="rptKindTip"><input type="radio" name="rptKind" id="rptKindTip" value="tip" checked>小費在店長那</label>
+          <label class="chk" for="rptKindAdv"><input type="radio" name="rptKind" id="rptKindAdv" value="adv">店長代付</label>
+          <label class="chk" for="rptKindPaid"><input type="radio" name="rptKind" id="rptKindPaid" value="paid">我幫店長代墊</label>
+        </fieldset>
+        <fieldset id="rptItemBox" hidden>
+          <legend>品項</legend>
+          <div id="rptItemList"></div>
+          <div id="rptItemOtherBox" hidden>
+            <label for="rptItemText">其他品項（1 到 10 個字）</label>
+            <input type="text" id="rptItemText" maxlength="10" autocomplete="off">
+          </div>
+        </fieldset>
+        <label for="rptAmt">金額（元）</label>
+        <input type="text" id="rptAmt" inputmode="numeric" autocomplete="off" maxlength="6">
+        <button type="button" id="rptAdjAdd">加入</button>
+      </div>
+    </div>
+    <p id="rptWhy" hidden></p>
+    <button type="button" id="rptSubmit">送出</button>
+    <button type="button" class="secondary" id="rptSave">先儲存，晚點送</button>
+    <button type="button" id="rptPull">拉回修改</button>
+    <button type="button" class="secondary" id="rptNext" hidden></button>
+  </section>
+  <p class="verfoot" id="verFoot" hidden></p>
 </main>
 
 <script>
-const APP_VERSION = 'v1.11';
+const APP_VERSION = 'v1.13';   // v1.13（12/06）：回報網頁驗收必修——不確定時沿用送出碼、被拒保留勾選、失敗說明照實、存檔逾時 40 秒
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
 
@@ -195,7 +268,15 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nV
 const DEMO = /[?&]demo=1(&|$)/.test(location.search) || /(^#|[#&])demo(=1)?(&|$)/.test(location.hash);
 const WD = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const $ = function (id) { return document.getElementById(id); };
-const STEPS = ['loading','fatal','home','date','now','times','client','confirm','result','mine','cancel','cresult'];
+const STEPS = ['loading','fatal','home','date','now','times','client','confirm','result','mine','cancel','cresult','report'];
+// v1.12 今日回報：網址帶 ?p=report（LIFF 登入後參數可能被放進 liff.state，兩種都認）。沒有這個參數時，整個頁面的行為和 v1.11 完全一樣
+const REPORT = (function () {
+  try {
+    const q = new URLSearchParams(location.search);
+    return q.get('p') === 'report' || /(^|[?&])p=report(&|$)/.test(q.get('liff.state') || '');
+  } catch (e) { return false; }
+})();
+const SLOW_MSG = '網路太慢，沒有回應。請再試一次。';
 const VIEW_MINE = (function () {
   try {
     const q = new URLSearchParams(location.search);
@@ -207,8 +288,11 @@ const st = { idToken:'', init:null, target:null, date:'', event:null, time:'', n
   mode:'normal', nowDate:'', nowReqKey:'', nowReqId:'', nowAgain:false, nowNet:false, nowTarget:null, dateTarget:null, askMode:false, askReqKey:'', askReqId:'' };   // askMode：這次查到的「原本沒排班」時間要先問對方（非店長幫別人約）   // nowTarget／dateTarget：null＝還沒查過時段；'' ＝查的是自己；其他＝對方 id
 const LAST_EVENT_KEY = 'mgLastProxyEvent';
 
-$('ver').textContent = APP_VERSION;
-if (DEMO) { $('demoBar').hidden = false; }
+if (REPORT) {   // 今日回報：標題之後會換成「今日回報：12月6日（日）」，版本號放頁面最底部小字
+  document.body.classList.add('rpt'); document.title = '今日回報'; $('h1').firstChild.nodeValue = '今日回報'; $('h1').tabIndex = -1;
+  $('verFoot').textContent = '版本 ' + APP_VERSION; $('verFoot').hidden = false;
+} else { $('ver').textContent = APP_VERSION; }
+if (DEMO) { $('demoBar').hidden = false; if (REPORT) { $('demoBar').textContent = '示範模式：資料都是假的，不會真的記帳。'; } }
 
 // ---------- 小工具 ----------
 function show(step) {
@@ -303,15 +387,16 @@ function newRequestId() {
 }
 
 // ---------- API ----------
-async function api(payload) {
+async function api(payload, opt) {   // opt（只有今日回報用）：{ timeout: 毫秒, slow: 逾時要顯示的句子 }；沒給就和以前一樣 30 秒
   if (DEMO) { return demoApi(payload); }
   payload.liff = 1; payload.idToken = st.idToken;
   const ctl = new AbortController();
-  const timer = setTimeout(function () { ctl.abort(); }, 30000);
+  const timer = setTimeout(function () { ctl.abort(); }, (opt && opt.timeout) || 30000);
   try {
     const res = await fetch(API_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect:'follow', signal: ctl.signal });
     return await res.json();
   } catch (e) {
+    if (opt && opt.slow && e && e.name === 'AbortError') { return { ok:false, net:true, slow:true, msg:opt.slow }; }
     return { ok:false, net:true, msg:'連線失敗或太久沒有回應，請檢查網路後再試一次。' };
   } finally { clearTimeout(timer); }
 }
@@ -336,6 +421,7 @@ function demoApi(p) {
   return new Promise(function (resolve) {
     setTimeout(function () {
       const today = ymd(new Date());
+      if (p.action === 'rptLoad' || p.action === 'rptSave' || p.action === 'rptPull') { resolve(demoRptApi(p)); return; }   // v1.12 今日回報示範
       const tn = p.target ? DEMO_TARGETS[p.target] : '';
       if (p.target && !tn) { resolve({ ok:false, msg:'你沒有幫這位師傅約的權限（可能已被取消），請回到首頁重新選擇。' }); return; }
       if (p.action === 'init') {
@@ -408,13 +494,16 @@ async function start() {
     if (!LIFF_ID) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
     try {
       await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
-      await liff.init({ liffId: LIFF_ID });
+      if (REPORT) {   // 今日回報：LIFF 初始化 20 秒沒回應就說明，不能卡著不動
+        await Promise.race([liff.init({ liffId: LIFF_ID }), new Promise(function (ok, bad) { setTimeout(function () { bad(new Error('timeout')); }, 20000); })]);
+      } else { await liff.init({ liffId: LIFF_ID }); }
       if (!liff.isInClient()) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
       if (!liff.isLoggedIn()) { liff.login(); return; }
       st.idToken = liff.getIDToken() || '';
       if (!st.idToken) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
-    } catch (e) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
+    } catch (e) { return (REPORT && e && e.message === 'timeout') ? rptFatal(SLOW_MSG) : fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
   }
+  if (REPORT) { return loadReport(); }   // 今日回報不需要 init（不載入服務清單與幫約對象）
   const r = await api({ action:'init' });
   if (!r.ok) { return fatal(r.msg || '無法載入，請稍後再試。'); }
   st.init = r.data;
@@ -860,6 +949,289 @@ function resetAll() {
   show('home');
 }
 
+// =====================================================================
+// v1.12 今日回報（?p=report）：開頁抓一次、勾選在手機上即時、最後一次送出（rptSave）。
+// 資料全部來自後端 rptLoad／rptSave／rptPull 回傳的 data（客人只有短名）。畫面順序＝報讀器滑動順序。
+// a11y：原生 checkbox／radio／select／input／button；同一句話只放一個報讀摸得到的位置（沒有 aria-live 重複念）；
+//   結果句放在畫面最上面的標題裡、焦點移過去念一次；裝飾箭頭是 aria-hidden 元素；不做焦點陷阱。
+// =====================================================================
+const rp = { data:null, cashSel:{}, ownSel:{}, newWalk:[], newAdj:[], seq:0, reqId:'', uncertain:false, busy:false };
+function rptApi(payload) { return api(payload, { timeout: payload.action === 'rptLoad' ? 20000 : 40000, slow:SLOW_MSG }); }   // v1.13：存檔、拉回放寬到 40 秒（後端最慢時會超過 20 秒）
+function rptNum(n) { return String(Math.round(Number(n) * 100) / 100); }
+function rptLabel(c) { return c.walkin ? '沒預約 ' + c.svc : c.time + ' ' + c.svc + (c.who ? ' ' + c.who : ''); }
+function rptAdjShort(a) { return ({ tip:'小費', adv:'店長代付', paid:'代墊' })[a.kind] + (a.item ? ' ' + a.item : '') + ' ' + a.amt + ' 元'; }
+function rptAdjFull(a) { return ({ tip:'小費在店長那', adv:'店長代付', paid:'你幫店長代墊' })[a.kind] + (a.item ? ' ' + a.item : '') + ' ' + a.amt + ' 元'; }
+function rptCheck(text, checked, disabled, onChange) {
+  const l = document.createElement('label'); l.className = 'chk';
+  const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!checked; i.disabled = !!disabled;
+  i.addEventListener('change', function () { onChange(i.checked); });
+  l.appendChild(i); l.appendChild(document.createTextNode(text));
+  return { label:l, input:i };
+}
+function rptDelBtn(text, onClick) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary'; b.textContent = text;
+  b.addEventListener('click', onClick);
+  return b;
+}
+function rptSetOpen(toggleId, bodyId, open) {
+  const t = $(toggleId), b = $(bodyId);
+  t.setAttribute('aria-expanded', open ? 'true' : 'false'); t.querySelector('.arrow').textContent = open ? '▾' : '▸'; b.hidden = !open;
+}
+function rptToggle(toggleId, bodyId) { rptSetOpen(toggleId, bodyId, $(toggleId).getAttribute('aria-expanded') !== 'true'); }
+// 摘要、現金合計、按鈕狀態：勾選改變時只更新文字（沒有 aria-live；checkbox 自己會念已勾選）
+function rptSums() {
+  const d = rp.data; let n = 0, sticks = 0, amt = 0, cash = 0, mob = 0;
+  d.clients.forEach(function (c) {
+    n++; sticks += c.sticks; amt += c.sticks * ((c.canOwn && rp.ownSel[c.id]) ? d.rate.own : d.rate.base);
+    if (rp.cashSel[c.id]) { cash += c.cashAmt; } else { mob++; }
+  });
+  rp.newWalk.forEach(function (w) { n++; sticks += w.sticks; amt += w.sticks * d.rate.base; if (w.cash) { cash += w.sticks * d.rate.cash; } else { mob++; } });
+  $('rptSummary').textContent = n ? n + ' 位客人，試算 ' + rptNum(sticks) + ' 支 ' + rptNum(amt) + ' 元。' : '這天沒有客人。';
+  $('rptCashSum').textContent = '現金 ' + rptNum(cash) + ' 元，行動支付 ' + mob + ' 位。';
+  rptButtons();
+}
+function rptButtons() {
+  const d = rp.data, edit = d.state === 'edit', has = d.clients.length + rp.newWalk.length > 0;
+  const canSub = edit && !d.pending && has;
+  $('rptSubmit').hidden = !canSub;
+  $('rptSave').hidden = !edit;
+  $('rptPull').hidden = !(d.state === 'sent' && d.canPull);
+  const why = $('rptWhy'), reason = (edit && !canSub) ? (d.pending || '這一天沒有客人，不用送出。') : '';
+  why.textContent = reason; why.hidden = !reason;   // 不能送出時，按鈕前一句說明原因
+  const nx = $('rptNext'); nx.hidden = !(d.other && !edit);
+  if (d.other) { nx.textContent = '去回報 ' + d.other.label; }
+}
+function rptFill() {
+  const d = rp.data, edit = d.state === 'edit';
+  $('h1').firstChild.nodeValue = '今日回報：' + d.label;
+  $('rptStatus').textContent = d.status || ''; $('rptStatus').hidden = !d.status;
+  const cl = $('rptCashList'); cl.textContent = '';
+  d.clients.forEach(function (c) {
+    cl.appendChild(rptCheck(rptLabel(c), rp.cashSel[c.id], !edit, function (v) { rp.cashSel[c.id] = v; rptSums(); }).label);
+  });
+  rp.newWalk.forEach(function (w) {
+    const row = document.createElement('div'); row.className = 'rrow';
+    const k = rptCheck('沒預約 ' + w.name, w.cash, false, function (v) { w.cash = v; rptSums(); });
+    k.input.dataset.key = w.key;
+    row.appendChild(k.label);
+    row.appendChild(rptDelBtn('刪除 沒預約 ' + w.name, function () { if (rptUncertainBlock()) { return; } rp.newWalk = rp.newWalk.filter(function (x) { return x.key !== w.key; }); rptFill(); $('rptWalkToggle').focus(); }));
+    cl.appendChild(row);
+  });
+  const ol = $('rptOwnList'); ol.textContent = '';
+  const ownable = d.clients.filter(function (c) { return c.canOwn; });
+  ownable.forEach(function (c) { ol.appendChild(rptCheck(rptLabel(c), rp.ownSel[c.id], !edit, function (v) { rp.ownSel[c.id] = v; rptSums(); }).label); });
+  $('rptOwnBox').hidden = ownable.length === 0;   // 沒有可標自帶的客人就不顯示整區
+  // 補一筆沒約到的（只有可編輯時）
+  $('rptWalkHead').hidden = !edit; if (!edit) { $('rptWalkBody').hidden = true; }
+  const ws = $('rptWalkSvc'); ws.textContent = '';
+  (d.walkChoices || []).forEach(function (c, idx) {
+    const l = document.createElement('label'); l.className = 'chk';
+    const i = document.createElement('input'); i.type = 'radio'; i.name = 'rptWalk'; i.value = c.id; i.id = 'rptWalk' + idx;
+    l.setAttribute('for', i.id); l.appendChild(i); l.appendChild(document.createTextNode(c.label));
+    ws.appendChild(l);
+  });
+  if (!(d.walkChoices || []).length) { const p = document.createElement('p'); p.textContent = '現在沒有可以補的服務，請告訴店長。'; ws.appendChild(p); }
+  // 小費、代付、代墊
+  const ul = $('rptAdjList'); ul.textContent = '';
+  d.adj.forEach(function (a) { const li = document.createElement('li'); li.textContent = a.text; ul.appendChild(li); });
+  rp.newAdj.forEach(function (a) {
+    const li = document.createElement('li'); li.textContent = rptAdjFull(a) + '，還沒存。';
+    const b = rptDelBtn('刪除 ' + rptAdjShort(a), function () { if (rptUncertainBlock()) { return; } rp.newAdj = rp.newAdj.filter(function (x) { return x.key !== a.key; }); rptFill(); $('rptAdjToggle').focus(); });
+    b.dataset.key = a.key; li.appendChild(b); ul.appendChild(li);
+  });
+  $('rptAdjForm').hidden = !edit;
+  $('rptAdjHead').hidden = !edit && d.adj.length === 0; if ($('rptAdjHead').hidden) { $('rptAdjBody').hidden = true; }
+  const il = $('rptItemList');
+  if (!il.children.length) {   // 品項 radio 只畫一次（品項清單來自後端）
+    (d.items || []).forEach(function (t, idx) {
+      const l = document.createElement('label'); l.className = 'chk';
+      const i = document.createElement('input'); i.type = 'radio'; i.name = 'rptItem'; i.value = t; i.id = 'rptItem' + idx;
+      i.addEventListener('change', rptKindShow);
+      l.setAttribute('for', i.id); l.appendChild(i); l.appendChild(document.createTextNode(t));
+      il.appendChild(l);
+    });
+  }
+  rptKindShow();
+  rptSums();
+}
+function rptKind() { const k = document.querySelector('input[name="rptKind"]:checked'); return k ? k.value : 'tip'; }
+function rptItemSel() { const k = document.querySelector('input[name="rptItem"]:checked'); return k ? k.value : ''; }
+function rptKindShow() {   // 小費不用品項；代付、代墊要選品項；選「其他」才出現文字框
+  const need = rptKind() !== 'tip';
+  $('rptItemBox').hidden = !need;
+  $('rptItemOtherBox').hidden = !(need && rptItemSel() === '其他');
+}
+// 載入或存完：用後端傳來的資料重畫（這次新增還沒存的清掉）
+function rptRender(d) {
+  rp.data = d; rp.newWalk = []; rp.newAdj = []; rp.reqId = ''; rp.uncertain = false;
+  rp.cashSel = {}; rp.ownSel = {};
+  d.clients.forEach(function (c) { rp.cashSel[c.id] = !!c.cash; rp.ownSel[c.id] = !!c.own; });
+  rptFill();
+}
+// v1.13 驗收必修2：後端拒絕、但這天仍可編輯 → 保留師傅自己的勾選和還沒存的新增項，只拿掉後端已經沒有的那幾筆；回傳被拿掉的名稱
+function rptMerge(d) {
+  const gone = [], cashSel = {}, ownSel = {}, now = {};
+  d.clients.forEach(function (c) { now[c.id] = c; });
+  rp.data.clients.forEach(function (c) { if (!now[c.id] && (rp.cashSel[c.id] || rp.ownSel[c.id])) { gone.push(rptLabel(c)); } });
+  d.clients.forEach(function (c) {
+    const had = Object.prototype.hasOwnProperty.call(rp.cashSel, c.id);
+    cashSel[c.id] = had ? !!rp.cashSel[c.id] : !!c.cash;
+    ownSel[c.id] = c.canOwn ? (had ? !!rp.ownSel[c.id] : !!c.own) : false;
+  });
+  rp.data = d; rp.cashSel = cashSel; rp.ownSel = ownSel; rp.reqId = ''; rp.uncertain = false;   // 後端明確拒絕＝什麼都沒寫，下次用新的送出碼
+  rptFill();
+  return gone;
+}
+// v1.13 驗收必修1：上一次送出結果不確定（逾時、斷線）時，不能新增或刪除補記、小費（避免重送時重複記或漏記），先把同一次再送一次
+function rptUncertainBlock() {
+  if (!rp.uncertain) { return false; }
+  showErr('上一次還不確定有沒有存好。請先再按一次儲存或送出，確定以後再新增或刪除。');
+  return true;
+}
+function rptDone(msg) {   // 結果句：保留在畫面最上面的標題，焦點移過去讓報讀器念一次
+  const h = $('rptDone'); h.textContent = msg; h.hidden = false; window.scrollTo(0, 0); h.focus();
+}
+function rptDoneClear() { const h = $('rptDone'); h.textContent = ''; h.hidden = true; }
+function rptFatal(msg) { $('fatalMsg').textContent = msg; $('rptRetry').hidden = false; show('fatal'); }
+async function loadReport() {
+  $('rptRetry').hidden = true; rptDoneClear();
+  show('loading');
+  const r = await rptApi({ action:'rptLoad' });
+  if (!r.ok) { return rptFatal(r.msg || '無法載入，請稍後再試。'); }
+  show('report'); rptRender(r.data);
+  setTimeout(function () { if (r.data.notice) { rptDone(r.data.notice); } else { $('h1').focus(); } }, 60);   // 載入完：焦點到標題「今日回報：日期」
+}
+function rptPayload(submit) {
+  const d = rp.data, cash = [], own = [];
+  d.clients.forEach(function (c) { if (rp.cashSel[c.id]) { cash.push(c.id); } if (c.canOwn && rp.ownSel[c.id]) { own.push(c.id); } });
+  return { action:'rptSave', date:d.ymd, cash:cash, own:own, walk:rp.newWalk.map(function (w) { return { svc:w.svc, cash:w.cash }; }),
+    adj:rp.newAdj.map(function (a) { return { kind:a.kind, item:a.item, amt:a.amt }; }), submit:!!submit };
+}
+const RPT_BTNS = ['rptSubmit', 'rptSave', 'rptPull', 'rptNext', 'rptWalkAdd', 'rptAdjAdd', 'rptWalkToggle', 'rptAdjToggle'];
+function rptBusy(on, label, which) {   // 送出／儲存中：按鈕改文字並停用，輸入也先停用（回來時恢復原本的停用狀態）
+  rp.busy = on;
+  RPT_BTNS.forEach(function (id) { $(id).disabled = on; });
+  document.querySelectorAll('#s-report input, #rptCashList button, #rptAdjList button').forEach(function (x) {
+    if (on) { x.dataset.was = x.disabled ? '1' : '0'; x.disabled = true; } else { x.disabled = x.dataset.was === '1'; }
+  });
+  if (on) { $(which).dataset.old = $(which).textContent; $(which).textContent = label; }
+  else if ($(which).dataset.old) { $(which).textContent = $(which).dataset.old; delete $(which).dataset.old; }
+}
+async function rptSend(submit) {
+  if (rp.busy) { return; }
+  const payload = rptPayload(submit);
+  if (!rp.reqId) { rp.reqId = newRequestId(); }   // v1.13 驗收必修1：結果不確定時沿用同一個送出碼（改按另一顆鈕也一樣），後端不會重複記補記、小費；收到後端明確回應才換新的
+  payload.reqId = rp.reqId;
+  const which = submit ? 'rptSubmit' : 'rptSave', what = submit ? '送出' : '儲存';
+  clearErr(); rptDoneClear();
+  rptBusy(true, submit ? '送出中…' : '儲存中…', which);
+  const r = await rptApi(payload);
+  rptBusy(false, '', which);
+  if (r.ok && r.result) { rptRender(r.result.data); rptDone(r.result.msg); return; }
+  if (!r.ok && r.data) {   // 後端明確拒絕（什麼都沒寫）
+    if (r.data.state === 'edit') {   // v1.13 驗收必修2：還能改 → 保留師傅的勾選和新增項，只說哪一筆不見了
+      const gone = rptMerge(r.data);
+      showErr((r.msg || ('沒' + what + '成功，資料沒寫進去。')) + (gone.length ? ' 已經不在的：' + gone.join('、') + '。' : '') + ' 你勾的其他項目都還在，看過後再按一次' + what + '。');
+    } else { rptRender(r.data); showErr(r.msg || ('沒' + what + '成功，資料沒寫進去。')); }   // 已送出／鎖定／結算：整頁換成目前的狀況
+    return;
+  }
+  rp.uncertain = true;   // v1.13 驗收必修3：逾時或連線失敗，後端可能已經寫了一部分 → 照實說不確定；勾選都保留
+  rptFill();
+  showErr('不確定有沒有' + what + '好。請再按一次' + what + '，不會重複記帳。' + (r.msg && !r.net ? '（' + r.msg + '）' : ''));
+}
+async function rptPull() {
+  if (rp.busy) { return; }
+  clearErr(); rptDoneClear();
+  rptBusy(true, '拉回中…', 'rptPull');
+  const r = await rptApi({ action:'rptPull', date:rp.data.ymd });
+  rptBusy(false, '', 'rptPull');
+  if (r.ok && r.result) { rptRender(r.result.data); rptDone(r.result.msg); return; }
+  if (!r.ok && r.data) { rptRender(r.data); showErr(r.msg || '沒有拉回成功。'); return; }
+  rptFill();
+  showErr(r.slow ? r.msg : '沒拉回成功，請再按一次。' + (r.msg && !r.net ? '（' + r.msg + '）' : ''));
+}
+function rptWalkAdd() {
+  if (rptUncertainBlock()) { return; }
+  const id = (document.querySelector('input[name="rptWalk"]:checked') || {}).value;
+  const ch = (rp.data.walkChoices || []).filter(function (c) { return c.id === id; })[0];
+  if (!ch) { return showErr('請先選一種服務，再按「加入這筆」。'); }
+  clearErr(); rp.seq += 1;
+  const w = { key:'n' + rp.seq, svc:ch.id, name:ch.label.replace(/\s*\d+\s*分$/, ''), sticks:Number(ch.sticks) || 0, cash:$('rptWalkCash').checked };
+  rp.newWalk.push(w);
+  document.querySelectorAll('input[name="rptWalk"]').forEach(function (x) { x.checked = false; }); $('rptWalkCash').checked = false;
+  rptFill();
+  const k = document.querySelector('#rptCashList input[data-key="' + w.key + '"]'); if (k) { k.focus(); }   // 焦點移到新出現的那個 checkbox
+}
+function rptAdjAdd() {
+  if (rptUncertainBlock()) { return; }
+  const kind = rptKind(); let item = '';
+  const amtTxt = $('rptAmt').value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[\s,，]/g, '').replace(/[元塊]$/, '');
+  const amt = /^\d{1,6}$/.test(amtTxt) ? Number(amtTxt) : 0;
+  if (!(amt >= 1 && amt <= rp.data.amtMax)) { return showErr('金額要是 1 到 ' + rp.data.amtMax + ' 的整數。'); }
+  if (kind !== 'tip') {
+    item = rptItemSel();
+    if (!item) { return showErr('請先選品項。'); }
+    if (item === '其他') { item = $('rptItemText').value.replace(/[\s　]+/g, ' ').trim(); if (!item || Array.from(item).length > 10) { return showErr('其他品項要 1 到 10 個字。'); } }
+  }
+  clearErr(); rp.seq += 1;
+  const a = { key:'a' + rp.seq, kind:kind, item:item, amt:amt };
+  rp.newAdj.push(a);
+  $('rptAmt').value = ''; $('rptItemText').value = '';
+  document.querySelectorAll('input[name="rptItem"]').forEach(function (x) { x.checked = false; });
+  rptFill();
+  const b = document.querySelector('#rptAdjList button[data-key="' + a.key + '"]'); if (b) { b.focus(); }   // 焦點移到新那筆的「刪除」按鈕，名稱會念出剛加了什麼
+}
+// ---- 示範模式：假資料（至少 5 位客人、含一位補記、一筆小費）；不打 API ----
+let demoRpt = null;
+const DEMO_RPT_SVC = [{ id:'3', name:'上身', min:60, sticks:5 }, { id:'5', name:'經絡深層', min:90, sticks:12 }, { id:'6', name:'暖心舒壓', min:60, sticks:6 }];
+function demoRptMake() {
+  return { state:'edit', sentAt:'', cash:{ '102':true, '104':true, 'w1':true }, own:{ '104':true }, adj:[{ kind:'tip', item:'', amt:200 }], seq:1, clients:[
+    { id:'101', time:'10:00', svc:'上身', who:'王', sticks:5, canOwn:false }, { id:'102', time:'14:00', svc:'上身', who:'李', sticks:5, canOwn:true },
+    { id:'103', time:'15:30', svc:'經絡深層', who:'陳', sticks:12, canOwn:true }, { id:'104', time:'17:00', svc:'暖心舒壓', who:'林', sticks:6, canOwn:true },
+    { id:'105', time:'18:00', svc:'上身', who:'張', sticks:5, canOwn:true }, { id:'w1', time:'', svc:'上身', who:'', walkin:true, sticks:5, canOwn:false } ] };
+}
+function demoRptView() {
+  const s = demoRpt, t = new Date(), label = (t.getMonth() + 1) + '月' + t.getDate() + '日（' + WD[t.getDay()].slice(2) + '）';
+  let sticks = 0, amt = 0, cash = 0, mob = 0;
+  const clients = s.clients.map(function (c) {
+    const own = !!s.own[c.id] && c.canOwn, on = !!s.cash[c.id];
+    sticks += c.sticks; amt += c.sticks * (own ? 75 : 70); if (on) { cash += c.sticks * 100; } else { mob++; }
+    return { id:c.id, time:c.time, svc:c.svc, who:c.who, walkin:!!c.walkin, cash:on, cashAmt:c.sticks * 100, sticks:c.sticks, canOwn:c.canOwn, own:own };
+  });
+  const sent = s.state === 'sent';
+  return { ymd:ymd(t), label:label, isToday:true, name:'云云', version:'v1.47', state:s.state, canEdit:!sent, canPull:sent, sentAt:s.sentAt, pending:'', canSubmit:!sent && clients.length > 0,
+    status: sent ? '這天已經送出了，10 分鐘內可以拉回修改。' : '', summary:clients.length + ' 位客人，試算 ' + rptNum(sticks) + ' 支 ' + rptNum(amt) + ' 元。', clients:clients,
+    sum:{ count:clients.length, sticks:sticks, amount:amt }, cash:{ total:cash, mobile:mob }, rate:{ base:70, own:75, cash:100 },
+    adj:s.adj.map(function (a) { return { kind:a.kind, item:a.item, amt:a.amt, text:rptAdjFull(a) }; }),
+    walkChoices:DEMO_RPT_SVC.map(function (c) { return { id:c.id, label:c.name + ' ' + c.min + '分', sticks:c.sticks }; }),
+    items:['早餐', '午餐', '晚餐', '咖啡', '其他'], amtMax:20000, other:null };
+}
+function demoRptApi(p) {
+  if (!demoRpt) { demoRpt = demoRptMake(); }
+  const s = demoRpt;
+  if (p.action === 'rptLoad') { return { ok:true, data:demoRptView() }; }
+  if (p.action === 'rptPull') {
+    if (s.state !== 'sent') { return { ok:false, msg:'這一天還沒有送出，不用拉回。', data:demoRptView() }; }
+    s.state = 'edit'; return { ok:true, result:{ pulled:true, msg:'已拉回，改好再送出。', data:demoRptView() } };
+  }
+  if (s.state !== 'edit') { return { ok:false, msg:'這天已經送出了，資料沒有存。要改請先按「拉回修改」。', data:demoRptView() }; }
+  for (let i = 0; i < (p.adj || []).length; i++) { const a = p.adj[i]; if (!(a.amt >= 1 && a.amt <= 20000)) { return { ok:false, msg:'金額要是 1 到 20000 的整數，資料沒有存。', data:demoRptView() }; } }
+  s.cash = {}; (p.cash || []).forEach(function (id) { s.cash[id] = true; });
+  s.own = {}; (p.own || []).forEach(function (id) { s.own[id] = true; });
+  (p.walk || []).forEach(function (w) {
+    const v = DEMO_RPT_SVC.filter(function (x) { return x.id === w.svc; })[0]; if (!v) { return; }
+    s.seq += 1; const id = 'w' + s.seq;
+    s.clients.push({ id:id, time:'', svc:v.name, who:'', walkin:true, sticks:v.sticks, canOwn:false }); if (w.cash) { s.cash[id] = true; }
+  });
+  (p.adj || []).forEach(function (a) { s.adj.push({ kind:a.kind, item:a.item || '', amt:a.amt }); });
+  if (p.submit) {
+    s.state = 'sent'; const t = new Date(); s.sentAt = pad(t.getHours()) + ':' + pad(t.getMinutes());
+    const v = demoRptView();
+    return { ok:true, result:{ saved:true, submitted:true, msg:'已送出：' + rptNum(v.sum.sticks) + ' 支 ' + rptNum(v.sum.amount) + ' 元；現金 ' + rptNum(v.cash.total) + ' 元請交給店長，店長不在就先保管，下次一起交；行動支付 ' + v.cash.mobile + ' 位。10 分鐘內可拉回。', data:v } };
+  }
+  return { ok:true, result:{ saved:true, submitted:false, msg:'已儲存。', data:demoRptView() } };
+}
+
 $('targetSel').addEventListener('change', function () { applyTarget($('targetSel').value); });
 $('toNow').addEventListener('click', enterNow);
 $('toPlan').addEventListener('click', enterPlan);
@@ -892,6 +1264,17 @@ $('closeBtn').addEventListener('click', function () {
   if (!DEMO && window.liff && liff.isInClient()) { liff.closeWindow(); }
   else { $('resultText').textContent = '示範模式：這裡在 LINE 裡會關閉視窗。'; }
 });
+// v1.12 今日回報
+$('rptSubmit').addEventListener('click', function () { rptSend(true); });
+$('rptSave').addEventListener('click', function () { rptSend(false); });
+$('rptPull').addEventListener('click', rptPull);
+$('rptNext').addEventListener('click', loadReport);
+$('rptRetry').addEventListener('click', loadReport);
+$('rptWalkToggle').addEventListener('click', function () { rptToggle('rptWalkToggle', 'rptWalkBody'); });
+$('rptAdjToggle').addEventListener('click', function () { rptToggle('rptAdjToggle', 'rptAdjBody'); });
+$('rptWalkAdd').addEventListener('click', rptWalkAdd);
+$('rptAdjAdd').addEventListener('click', rptAdjAdd);
+document.querySelectorAll('input[name="rptKind"]').forEach(function (i) { i.addEventListener('change', rptKindShow); });
 
 start();
 </script>
