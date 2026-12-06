@@ -34,6 +34,7 @@ button.secondary{background:var(--bg);color:var(--primary)}
 button:disabled{opacity:.5;cursor:not-allowed}
 button:focus,input:focus,select:focus,textarea:focus{outline:4px solid #ffb300;outline-offset:2px}
 .err{background:var(--err-bg);color:var(--err-fg);border:2px solid var(--err-fg);border-radius:10px;padding:12px;margin:12px 0;font-weight:bold}
+.ownAsk{border:2px solid var(--border);border-radius:12px;padding:12px;margin:10px 0}
 .card{background:var(--card);border:2px solid var(--border);border-radius:12px;padding:14px;margin:12px 0}
 .target{border:2px solid var(--primary);border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:bold}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -126,8 +127,8 @@ h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
     <p class="hint">例如 王小姐。只會顯示在 LINE 通知和代約清單，不會建立客人資料。</p>
     <input type="text" id="nowName" autocomplete="off" maxlength="30">
     <div class="ownCustBox" hidden>
-      <label class="chk" for="ownCust2"><input type="checkbox" id="ownCust2">這是我自己帶來的客人</label>
-      <p class="hint">選用。核心時間（週一到週五 18:30 以後、週六日 12:30 以前）不算自帶，不會標記。</p>
+      <label class="chk" for="ownCust2" id="ownCustLbl2"><input type="checkbox" id="ownCust2">這是我自己帶來的客人</label>
+      <p class="hint" id="ownCustHint2">選用。核心時間（週一到週五 18:30 以後、週六日 13:00 以後）不算自帶。跨進核心時間的預約，從開始每 30 分鐘一段，完整做在核心時間以前的段才算自帶 7.5 成。</p>
     </div>
     <p id="nowSummary" hidden></p>
     <ul id="nowList" class="grpList" role="list"></ul>
@@ -161,8 +162,8 @@ h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
     <p class="hint">例如 王小姐。只會顯示在 LINE 通知和代約清單，不會建立客人資料。</p>
     <input type="text" id="cname" autocomplete="off" maxlength="30">
     <div class="ownCustBox" hidden>
-      <label class="chk" for="ownCust1"><input type="checkbox" id="ownCust1">這是我自己帶來的客人</label>
-      <p class="hint">選用。核心時間（週一到週五 18:30 以後、週六日 12:30 以前）不算自帶，不會標記。</p>
+      <label class="chk" for="ownCust1" id="ownCustLbl1"><input type="checkbox" id="ownCust1">這是我自己帶來的客人</label>
+      <p class="hint" id="ownCustHint1">選用。核心時間（週一到週五 18:30 以後、週六日 13:00 以後）不算自帶。跨進核心時間的預約，從開始每 30 分鐘一段，完整做在核心時間以前的段才算自帶 7.5 成。</p>
     </div>
     <button type="button" id="toConfirm">下一步，確認預約內容</button>
     <button type="button" class="secondary" id="clientBack">返回選時段</button>
@@ -251,15 +252,18 @@ h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
         <button type="button" id="rptAdjAdd">加入</button>
       </div>
     </div>
+    <div id="rptClaimBox" hidden><label class="chk" for="rptClaim"><input type="checkbox" id="rptClaim"><span id="rptClaimTxt"></span></label></div>
     <p id="rptWhy" hidden></p>
     <button type="button" id="rptSubmit">送出</button>
     <button type="button" class="secondary" id="rptSave">先儲存，晚點送</button>
     <button type="button" id="rptPull">拉回修改</button>
     <button type="button" class="secondary" id="rptNext" hidden></button>
+    <button type="button" class="secondary" id="pxBack" hidden>回到店長核銷</button>
   </section>
   <!-- v1.14 我的收入（?p=income）：只能看。由上而下：結果句、（店長才有）前往核銷、本週、上週、更早沒結、現金 -->
   <section id="s-income" hidden>
     <h2 tabindex="-1" id="incDone" class="rptDone" hidden></h2>
+    <button type="button" class="secondary" id="incUndo" hidden>取消剛才說已交</button>
     <button type="button" class="secondary" id="incToSettle" hidden>開啟店長核銷（收現金、結算）</button>
     <div id="incBody"></div>
     <button type="button" id="incReload">重新整理</button>
@@ -275,14 +279,48 @@ h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
     <div id="setWeeks"></div>
     <p id="setSummary"></p>
     <div id="setList"></div>
+    <h2 class="grp" id="pxHead"><button type="button" id="pxToggle" aria-expanded="false" aria-controls="pxBody"><span class="arrow" aria-hidden="true">▸</span><span>幫師傅回報</span></button></h2>
+    <div id="pxBody" hidden>
+      <p id="pxNote">師傅忘了回報時，由店長代為回報。選師傅和日期，開啟後和「今日回報」一樣操作，記錄會寫「店長代回報」。</p>
+      <label for="pxUnit">哪一位師傅</label>
+      <select id="pxUnit"></select>
+      <label for="pxDate">哪一天</label>
+      <select id="pxDate"></select>
+      <button type="button" id="pxOpen">開啟回報畫面</button>
+    </div>
+    <h2 id="setRecentH">最近記錄</h2>
+    <p id="setRecentNote" hidden></p>
+    <ul id="setRecent" class="grpList" role="list"></ul>
     <button type="button" id="setReload">重新整理</button>
     <button type="button" class="secondary" id="setToIncome">看我的收入</button>
+  </section>
+  <!-- v1.18 請假（?p=leave）。由上而下：結果句、（步驟一）選日期、（步驟二）確認。步驟一二各是一塊，同一時間只顯示一塊 -->
+  <section id="s-leave" hidden>
+    <h2 tabindex="-1" id="lvDone" class="rptDone" hidden></h2>
+    <div id="lvPick">
+      <h2 tabindex="-1" id="lvPickH">選擇要請假的日期</h2>
+      <p id="lvIntro">從今天到下個月底，只列出你有排班的日子。勾選要請假的日子（可以選很多天），再按「下一步」。</p>
+      <div id="lvList"></div>
+      <button type="button" id="lvNext">下一步</button>
+      <button type="button" class="secondary" id="lvReload">重新整理</button>
+    </div>
+    <div id="lvConfirm" hidden>
+      <h2 tabindex="-1" id="lvConfirmH">請假前，請先看看</h2>
+      <div id="lvSentences"></div>
+      <p id="lvCare"></p>
+      <button type="button" id="lvDo">確認請假</button>
+      <button type="button" class="secondary" id="lvBack">回上一步</button>
+    </div>
   </section>
   <p class="verfoot" id="verFoot" hidden></p>
 </main>
 
 <script>
-const APP_VERSION = 'v1.16';   // v1.16（12/06）：無障礙審查建議——處理中念一句、輸入錯誤與欄位關聯、核銷選週改按鈕、明細改按鈕收合、我的收入重新整理保留畫面、淺色焦點框加深、版本號念「版本」、no show 改中文
+const APP_VERSION = 'v1.20';   // v1.20（12/07）：店長核銷加「幫師傅回報」（店長代回報，函式前綴 px）與每位師傅「加客人沒來的補貼」（前綴 ns）；客人改顯示全名。
+// v1.19 舊註解：   // v1.19（12/07）：現金交付防呆——今日回報可勾「現金已交給店長」、我的收入「我已把現金交給店長」＋取消剛才；店長核銷「收到了／實收不一樣／已轉帳」先在卡片內確認、卡片寫「某某說已交」、頁尾「最近記錄」可取消；預約第一段 30 分鐘已在核心時間就隱藏「自帶客人」。
+// v1.18（12/07）：新增「請假」網頁（?p=leave）：選日期（可多天）→ 念店裡剩幾位上班＋溫情話 → 確認請假；已請的假可取消；示範 ?demo=1&p=leave。
+// 舊註解：   // v1.17（12/07）：核心時間更正（週六日 13:00 以後）＋跨進核心時間以 30 分鐘切段算自帶。
+// 舊註解：   // v1.16（12/06）：無障礙審查建議——處理中念一句、輸入錯誤與欄位關聯、核銷選週改按鈕、明細改按鈕收合、我的收入重新整理保留畫面、淺色焦點框加深、版本號念「版本」、no show 改中文
 // v1.15（12/06）：無障礙審查必修——核銷頁 setBusy 撞名蓋掉預約流程的（改名 ownBusy）、處理中先念一句、幫約對象改變的錯誤念得到
 // v1.14（12/06）：新增「我的收入」（?p=income）與「店長核銷」（?p=settle）網頁
 // 舊註記：   // v1.13（12/06）：回報網頁驗收必修——不確定時沿用送出碼、被拒保留勾選、失敗說明照實、存檔逾時 40 秒
@@ -293,7 +331,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nV
 const DEMO = /[?&]demo=1(&|$)/.test(location.search) || /(^#|[#&])demo(=1)?(&|$)/.test(location.hash);
 const WD = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const $ = function (id) { return document.getElementById(id); };
-const STEPS = ['loading','fatal','home','date','now','times','client','confirm','result','mine','cancel','cresult','report','income','settle'];
+const STEPS = ['loading','fatal','home','date','now','times','client','confirm','result','mine','cancel','cresult','report','income','settle','leave'];
 // v1.12 今日回報：網址帶 ?p=report（LIFF 登入後參數可能被放進 liff.state，兩種都認）。沒有這個參數時，整個頁面的行為和 v1.11 完全一樣
 const REPORT = (function () {
   try {
@@ -304,11 +342,11 @@ const REPORT = (function () {
 const PAGE_P = (function () {   // v1.14：?p=income／?p=settle（LIFF 登入後可能在 liff.state 裡）
   try {
     const q = new URLSearchParams(location.search);
-    const m = (q.get('liff.state') || '').match(/(^|[?&])p=(income|settle)(&|$)/);
-    return /^(income|settle)$/.test(q.get('p') || '') ? q.get('p') : (m ? m[2] : '');
+    const m = (q.get('liff.state') || '').match(/(^|[?&])p=(income|settle|leave)(&|$)/);
+    return /^(income|settle|leave)$/.test(q.get('p') || '') ? q.get('p') : (m ? m[2] : '');
   } catch (e) { return ''; }
 })();
-const INCOME = PAGE_P === 'income', SETTLE = PAGE_P === 'settle';
+const INCOME = PAGE_P === 'income', SETTLE = PAGE_P === 'settle', LEAVE = PAGE_P === 'leave';   // v1.18 加 LEAVE（?p=leave 請假）
 const SLOW_MSG = '網路太慢，沒有回應。請再試一次。';
 const VIEW_MINE = (function () {
   try {
@@ -324,13 +362,13 @@ const LAST_EVENT_KEY = 'mgLastProxyEvent';
 if (REPORT) {   // 今日回報：標題之後會換成「今日回報：12月6日（日）」，版本號放頁面最底部小字
   document.body.classList.add('rpt'); document.title = '今日回報'; $('h1').firstChild.nodeValue = '今日回報'; $('h1').tabIndex = -1;
   $('verFoot').textContent = '版本 ' + APP_VERSION; $('verFoot').hidden = false;
-} else if (INCOME || SETTLE) {   // v1.14：我的收入、店長核銷，版本號同樣放最底部
-  const t0 = INCOME ? '我的收入' : '店長核銷';
+} else if (INCOME || SETTLE || LEAVE) {   // v1.14：我的收入、店長核銷；v1.18：請假。版本號同樣放最底部
+  const t0 = INCOME ? '我的收入' : (LEAVE ? '請假' : '店長核銷');
   document.body.classList.add('rpt'); document.title = t0; $('h1').firstChild.nodeValue = t0; $('h1').tabIndex = -1;
   $('verFoot').textContent = '版本 ' + APP_VERSION; $('verFoot').hidden = false;
   $('rptRetry').textContent = '重新載入' + t0;
 } else { $('ver').textContent = '版本 ' + APP_VERSION; }
-if (DEMO) { $('demoBar').hidden = false; if (REPORT || INCOME || SETTLE) { $('demoBar').textContent = '示範模式：資料都是假的，不會真的記帳。'; } }
+if (DEMO) { $('demoBar').hidden = false; if (REPORT || INCOME || SETTLE) { $('demoBar').textContent = '示範模式：資料都是假的，不會真的記帳。'; } if (LEAVE) { $('demoBar').textContent = '示範模式：資料都是假的，不會真的請假。'; } }
 
 // ---------- 小工具 ----------
 function show(step) {
@@ -422,6 +460,21 @@ function targetChanged() {   // 查詢時的對象和現在選的不一致：不
 }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+// v1.19 D：第一個 30 分鐘就落在核心時間（週一到五 18:30、週六日 13:00 以後）→ 不算自帶。規則和後端 ledgerOwnOk_ 一致（開始＋min(30,服務分鐘) 超過核心開始）
+function cfFirstSegCore(date, hm, dur) {
+  const dow = parseYmd(date).getDay(), start = hmMin(hm);
+  let d = Number(dur); if (!(d > 0)) { d = 30; }
+  const core = (dow >= 1 && dow <= 5) ? 18 * 60 + 30 : 13 * 60;
+  return start + Math.min(30, d) > core;
+}
+// 收起／恢復「自帶客人」勾選：n＝'1'（選時段後那頁）或 '2'（現場客人頁）；core＝true 時取消勾選、藏起來、說明改成一句
+function cfOwnApply(n, core) {
+  const lbl = $('ownCustLbl' + n), hint = $('ownCustHint' + n), chk = $('ownCust' + n);
+  if (!lbl || !hint || !chk) { return; }
+  if (hint.dataset.orig === undefined) { hint.dataset.orig = hint.textContent; }
+  if (core) { chk.checked = false; lbl.hidden = true; hint.textContent = '這個時段是核心時間，不算自帶。'; }
+  else { lbl.hidden = false; hint.textContent = hint.dataset.orig; }
+}
 function parseYmd(s) { const p = s.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0); }
 function addDays(s, n) { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }
 function dateText(s) { const d = parseYmd(s); return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WD[d.getDay()]; }
@@ -466,7 +519,8 @@ function demoApi(p) {
     setTimeout(function () {
       const today = ymd(new Date());
       if (p.action === 'rptLoad' || p.action === 'rptSave' || p.action === 'rptPull') { resolve(demoRptApi(p)); return; }
-      if (/^(incLoad|own)/.test(p.action)) { resolve(demoPageApi(p)); return; }   // v1.14 我的收入、核銷示範   // v1.12 今日回報示範
+      if (/^lv(Load|Save|Cancel)$/.test(p.action)) { resolve(lvDemoApi(p)); return; }   // v1.18 請假示範
+      if (/^(inc|own)/.test(p.action)) { resolve(demoPageApi(p)); return; }   // v1.14 我的收入、核銷示範   // v1.12 今日回報示範
       const tn = p.target ? DEMO_TARGETS[p.target] : '';
       if (p.target && !tn) { resolve({ ok:false, msg:'你沒有幫這位師傅約的權限（可能已被取消），請回到首頁重新選擇。' }); return; }
       if (p.action === 'init') {
@@ -539,17 +593,18 @@ async function start() {
     if (!LIFF_ID) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
     try {
       await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
-      if (REPORT || INCOME || SETTLE) {   // 今日回報、我的收入、核銷：LIFF 初始化 20 秒沒回應就說明，不能卡著不動
+      if (REPORT || INCOME || SETTLE || LEAVE) {   // 今日回報、我的收入、核銷、請假：LIFF 初始化 20 秒沒回應就說明，不能卡著不動
         await Promise.race([liff.init({ liffId: LIFF_ID }), new Promise(function (ok, bad) { setTimeout(function () { bad(new Error('timeout')); }, 20000); })]);
       } else { await liff.init({ liffId: LIFF_ID }); }
       if (!liff.isInClient()) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
       if (!liff.isLoggedIn()) { liff.login(); return; }
       st.idToken = liff.getIDToken() || '';
       if (!st.idToken) { return fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
-    } catch (e) { return ((REPORT || INCOME || SETTLE) && e && e.message === 'timeout') ? rptFatal(SLOW_MSG) : fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
+    } catch (e) { return ((REPORT || INCOME || SETTLE || LEAVE) && e && e.message === 'timeout') ? rptFatal(SLOW_MSG) : fatal('請從 LINE 的「遇見綠按摩師通知」開啟。'); }
   }
   if (INCOME) { return loadIncome(); }   // v1.14
   if (SETTLE) { return loadSettle(); }
+  if (LEAVE) { return loadLeave(); }   // v1.18
   if (REPORT) { return loadReport(); }   // 今日回報不需要 init（不載入服務清單與幫約對象）
   const r = await api({ action:'init' });
   if (!r.ok) { return fatal(r.msg || '無法載入，請稍後再試。'); }
@@ -654,6 +709,7 @@ function renderTimes(times, extra) {
 function chooseTime(t, isOpen) {
   if (targetChanged()) { return; }
   st.time = t; st.open = isOpen;
+  cfOwnApply('1', cfFirstSegCore(st.date, t, st.event.dur));   // v1.19 D
   $('h-client').textContent = ttl('第三步：客人稱呼（選填）', '客人稱呼（選填）');
   const askIt = isOpen && st.askMode && !!st.target;   // 非店長幫別人約、對方原本沒排班：送出請求問對方，不再多一步確認
   $('clientInfo').textContent = dateText(st.date) + ' ' + t + ' 開始，' + st.event.name + '。' + (askIt ? '這個時間' + st.target.name + '原本沒排班，要先問他，他按「接」才會約好。' : '');
@@ -794,6 +850,7 @@ function renderNow(times, extra, nowHm, first, alts) {
   sum.hidden = total === 0;
   sum.textContent = nearN ? '1 小時內有 ' + nearN + ' 個可約時間，最早 ' + nearAll[0].t + (laterAll.length ? '；更晚的時間在下方收合區' : '') : '1 小時內沒有可約時間' + (laterAll.length ? '；更晚的時間在下方，已展開' : '');
   $('nowInfo').textContent = '現在是 ' + nowHm + '。' + (st.target ? '下面是' + st.target.name + '今天還能約的時間，' : '下面列出今天還能約的時間，') + '按任何一個時間，會立刻約好，不再確認。';
+  cfOwnApply('2', total > 0 && all.every(function (o) { return cfFirstSegCore(st.nowDate, o.t, st.event.dur); }));   // v1.19 D：列出的時間全都在核心時間才收起
   if (first) { show('now'); }
   if (!total) { announce(altN ? '這個服務今天排不下了，有 ' + altN + ' 個還來得及的服務，在下方' : '今天沒有可約的時間了'); }
   else if (!first) { announce(sum.textContent); }   // 換服務或重新查詢後，念出新結果
@@ -805,7 +862,7 @@ async function nowBook(t) {
   const ownPhone = ownPhoneVal('ownPhone2');
   if (ownPhone === null) { return showErr('請先在上面填師傅你本人的手機，不是客人的，09 開頭的 10 碼數字。只有第一次代約要填。'); }
   const name = $('nowName').value.trim().slice(0, 30);
-  const ownCust = $('ownCust2').checked;   // v1.10
+  const ownCust = $('ownCust2').checked && !cfFirstSegCore(st.nowDate, t, ev.dur);   // v1.10；v1.19 D：核心時間的時間不送自帶
   const target = tid();
   announce('預約中，請稍候');
   st.mode = 'now'; st.name = name;
@@ -1002,8 +1059,16 @@ function resetAll() {
 // a11y：原生 checkbox／radio／select／input／button；同一句話只放一個報讀摸得到的位置（沒有 aria-live 重複念）；
 //   結果句放在畫面最上面的標題裡、焦點移過去念一次；裝飾箭頭是 aria-hidden 元素；不做焦點陷阱。
 // =====================================================================
-const rp = { data:null, cashSel:{}, ownSel:{}, newWalk:[], newAdj:[], seq:0, reqId:'', uncertain:false, busy:false };
-function rptApi(payload) { return api(payload, { timeout: payload.action === 'rptLoad' ? 20000 : 40000, slow:SLOW_MSG }); }   // v1.13：存檔、拉回放寬到 40 秒（後端最慢時會超過 20 秒）
+const rp = { claim:false, data:null, cashSel:{}, ownSel:{}, newWalk:[], newAdj:[], seq:0, reqId:'', uncertain:false, busy:false };
+const pxSt = { on:false, unit:'', date:'', name:'', loaded:false };   // v1.20 店長代回報模式：on 時今日回報畫面的三個動作改走 ownPx*，帶上師傅和日期
+function pxMap(payload) {
+  const m = { rptLoad:'ownPxLoad', rptSave:'ownPxSave', rptPull:'ownPxPull' }, o = {};
+  Object.keys(payload).forEach(function (k) { o[k] = payload[k]; });
+  o.action = m[payload.action] || payload.action; o.unit = pxSt.unit;
+  if (!o.date) { o.date = pxSt.date; }
+  return o;
+}
+function rptApi(payload) { if (pxSt.on) { payload = pxMap(payload); } return api(payload, { timeout: /Load$/.test(payload.action) ? 20000 : 40000, slow:SLOW_MSG }); }   // v1.13：存檔、拉回放寬到 40 秒（後端最慢時會超過 20 秒）
 function rptNum(n) { return String(Math.round(Number(n) * 100) / 100); }
 function rptLabel(c) { return c.walkin ? '沒預約 ' + c.svc : c.time + ' ' + c.svc + (c.who ? ' ' + c.who : ''); }
 function rptAdjShort(a) { return ({ tip:'小費', adv:'店長代付', paid:'代墊' })[a.kind] + (a.item ? ' ' + a.item : '') + ' ' + a.amt + ' 元'; }
@@ -1029,13 +1094,20 @@ function rptToggle(toggleId, bodyId) { rptSetOpen(toggleId, bodyId, $(toggleId).
 function rptSums() {
   const d = rp.data; let n = 0, sticks = 0, amt = 0, cash = 0, mob = 0;
   d.clients.forEach(function (c) {
-    n++; sticks += c.sticks; amt += c.sticks * ((c.canOwn && rp.ownSel[c.id]) ? d.rate.own : d.rate.base);
+    n++; sticks += c.sticks; amt += c.sticks * ((c.canOwn && rp.ownSel[c.id]) ? d.rate.base + (d.rate.own - d.rate.base) * (typeof c.ownShare === 'number' ? c.ownShare : 1) : d.rate.base);   // v1.17：跨進核心時間只算非核心那幾段
     if (rp.cashSel[c.id]) { cash += c.cashAmt; } else { mob++; }
   });
   rp.newWalk.forEach(function (w) { n++; sticks += w.sticks; amt += w.sticks * d.rate.base; if (w.cash) { cash += w.sticks * d.rate.cash; } else { mob++; } });
   $('rptSummary').textContent = n ? n + ' 位客人，試算 ' + rptNum(sticks) + ' 支 ' + rptNum(amt) + ' 元。' : '這天沒有客人。';
   $('rptCashSum').textContent = '現金 ' + rptNum(cash) + ' 元，行動支付 ' + mob + ' 位。';
+  rptClaimShow(cash);
   rptButtons();
+}
+function rptClaimShow(cash) {   // v1.19 A：這天有現金、而且還能送出時，送出前可勾「已經交給店長」（只是提醒店長，不影響現金狀態）
+  const edit = rp.data.state === 'edit';
+  $('rptClaimBox').hidden = !(edit && cash > 0) || pxSt.on;   // 代回報不記「師傅說已交」
+  $('rptClaimTxt').textContent = '這 ' + rptNum(cash) + ' 元現金已經交給店長了';
+  $('rptClaim').checked = !!rp.claim;
 }
 function rptButtons() {
   const d = rp.data, edit = d.state === 'edit', has = d.clients.length + rp.newWalk.length > 0;
@@ -1045,12 +1117,13 @@ function rptButtons() {
   $('rptPull').hidden = !(d.state === 'sent' && d.canPull);
   const why = $('rptWhy'), reason = (edit && !canSub) ? (d.pending || '這一天沒有客人，不用送出。') : '';
   why.textContent = reason; why.hidden = !reason;   // 不能送出時，按鈕前一句說明原因
-  const nx = $('rptNext'); nx.hidden = !(d.other && !edit);
+  const nx = $('rptNext'); nx.hidden = !(d.other && !edit) || pxSt.on;
+  $('pxBack').hidden = !pxSt.on;
   if (d.other) { nx.textContent = '去回報 ' + d.other.label; }
 }
 function rptFill() {
   const d = rp.data, edit = d.state === 'edit';
-  $('h1').firstChild.nodeValue = '今日回報：' + d.label;
+  $('h1').firstChild.nodeValue = (pxSt.on ? '幫' + pxSt.name + '回報：' : '今日回報：') + d.label;
   $('rptStatus').textContent = d.status || ''; $('rptStatus').hidden = !d.status;
   const cl = $('rptCashList'); cl.textContent = '';
   d.clients.forEach(function (c) {
@@ -1111,7 +1184,7 @@ function rptKindShow() {   // 小費不用品項；代付、代墊要選品項�
 // 載入或存完：用後端傳來的資料重畫（這次新增還沒存的清掉）
 function rptRender(d) {
   rp.data = d; rp.newWalk = []; rp.newAdj = []; rp.reqId = ''; rp.uncertain = false;
-  rp.cashSel = {}; rp.ownSel = {};
+  rp.cashSel = {}; rp.ownSel = {}; rp.claim = !!(d.cash && d.cash.claimed);
   d.clients.forEach(function (c) { rp.cashSel[c.id] = !!c.cash; rp.ownSel[c.id] = !!c.own; });
   rptFill();
 }
@@ -1152,9 +1225,9 @@ function rptPayload(submit) {
   const d = rp.data, cash = [], own = [];
   d.clients.forEach(function (c) { if (rp.cashSel[c.id]) { cash.push(c.id); } if (c.canOwn && rp.ownSel[c.id]) { own.push(c.id); } });
   return { action:'rptSave', date:d.ymd, cash:cash, own:own, walk:rp.newWalk.map(function (w) { return { svc:w.svc, cash:w.cash }; }),
-    adj:rp.newAdj.map(function (a) { return { kind:a.kind, item:a.item, amt:a.amt }; }), submit:!!submit };
+    adj:rp.newAdj.map(function (a) { return { kind:a.kind, item:a.item, amt:a.amt }; }), submit:!!submit, claim:!!rp.claim };
 }
-const RPT_BTNS = ['rptSubmit', 'rptSave', 'rptPull', 'rptNext', 'rptWalkAdd', 'rptAdjAdd', 'rptWalkToggle', 'rptAdjToggle'];
+const RPT_BTNS = ['rptSubmit', 'rptSave', 'rptPull', 'rptNext', 'pxBack', 'rptWalkAdd', 'rptAdjAdd', 'rptWalkToggle', 'rptAdjToggle'];
 function rptBusy(on, label, which) {   // 送出／儲存中：按鈕改文字並停用，輸入也先停用（回來時恢復原本的停用狀態）
   rp.busy = on;
   if (on) { announce(label.replace('…', '') + '，請稍候。'); }   // v1.15：按鈕停用後焦點會離開，先念一句
@@ -1316,10 +1389,12 @@ $('closeBtn').addEventListener('click', function () {
 $('rptSubmit').addEventListener('click', function () { rptSend(true); });
 $('rptSave').addEventListener('click', function () { rptSend(false); });
 $('rptPull').addEventListener('click', rptPull);
+$('rptClaim').addEventListener('change', function () { rp.claim = this.checked; });
 $('rptNext').addEventListener('click', loadReport);
-$('rptRetry').addEventListener('click', function () { if (INCOME) { loadIncome(); } else if (SETTLE) { loadSettle(); } else { loadReport(); } });
+$('rptRetry').addEventListener('click', function () { if (INCOME) { loadIncome(); } else if (SETTLE) { loadSettle(); } else if (LEAVE) { loadLeave(); } else { loadReport(); } });
 // v1.14 我的收入、店長核銷
 $('incReload').addEventListener('click', function () { loadIncome('已重新整理。'); });
+$('incUndo').addEventListener('click', incUndoClick);
 $('incToSettle').addEventListener('click', function () { location.href = pageUrl('settle'); });
 $('setReload').addEventListener('click', function () { clearErr(); pageDoneClear('setDone'); loadSettle(); });
 $('setToIncome').addEventListener('click', function () { location.href = pageUrl('income'); });
@@ -1399,6 +1474,7 @@ function incWeekBlock(w) {
 }
 function incRender(d) {
   $('incToSettle').hidden = !d.isOwner;
+  $('incUndo').hidden = !ic.undo;
   const body = $('incBody'); body.textContent = '';
   body.appendChild(el('p', d.name + '，以下金額和店長結算用的是同一份帳本。'));
   d.weeks.forEach(function (w) { body.appendChild(incWeekBlock(w)); });
@@ -1408,8 +1484,38 @@ function incRender(d) {
   }
   body.appendChild(el('h2', '手上的現金'));
   body.appendChild(el('p', d.cash.total > 0 ? '還沒交給店長的現金 ' + money(d.cash.total) + ' 元（' + d.cash.items.map(function (it) { return ymdText(it.ymd) + ' ' + money(it.amount) + ' 元'; }).join('、') + '）。現金交回後店長才會結算。' : '現金都交給店長了。'));
+  if (d.cash.total > 0) {   // v1.19 A：師傅說已交（只是提醒店長，店長按「收到了」才算收）
+    const c = d.cash;
+    if (c.claimN > 0) { body.appendChild(el('p', c.canClaim ? '你說過已交其中 ' + c.claimN + ' 天（' + c.claimAt + '），還有 ' + money(c.unclaimed) + ' 元沒說。' : '你已經跟店長說交了（' + c.claimAt + '）。店長收到後會記下，那時才算收。')); }
+    if (c.canClaim) {
+      const b = el('button', '我已把現金 ' + money(c.unclaimed) + ' 元交給店長'); b.type = 'button';
+      b.addEventListener('click', function () { incClaimAct({ action:'incClaim' }, b); });
+      body.appendChild(b);
+    }
+  }
   body.appendChild(el('p', '這頁只能看。要改回報，請用「今日回報」；有問題請找店長。', 'hint'));
 }
+// v1.19 A：「我已把現金交給店長」與「取消剛才」。結果句放最上面的標題、焦點移過去念一次
+const ic = { undo:null, busy:false };
+async function incClaimAct(payload, btn) {
+  if (ic.busy) { return; }
+  ic.busy = true; clearErr(); pageDoneClear('incDone'); announce('處理中，請稍候。');
+  const all = document.querySelectorAll('#s-income button'), was = [];
+  all.forEach(function (x) { was.push(x.disabled); x.disabled = true; });
+  const old = btn ? btn.textContent : ''; if (btn) { btn.textContent = '處理中…'; }
+  const r = await pageApi(payload);
+  ic.busy = false;
+  all.forEach(function (x, i) { x.disabled = was[i]; }); if (btn) { btn.textContent = old; }   // 先全部恢復（頁面固定的鈕如「取消剛才」「重新整理」不會被重畫）；內文的鈕稍後重畫
+  if (r.ok && r.result) {
+    ic.undo = payload.action === 'incClaim' ? (r.result.undo || null) : null;
+    if (r.result.data) { incRender(r.result.data); }
+    pageDone('incDone', r.result.msg); return;
+  }
+  if (r.data) { ic.undo = null; incRender(r.data); pageDone('incDone', r.msg); return; }
+  if (r.net) { return showErr('不確定有沒有記好。請按「重新整理」看最新狀態；重按也不會重複記。'); }
+  showErr(r.msg || '沒有記成功，請再試一次。');
+}
+function incUndoClick() { const u = ic.undo; if (!u || ic.busy) { return; } incClaimAct({ action:'incClaimUndo', stamp:u.stamp }, $('incUndo')); }
 
 // ---------- 店長核銷 ----------
 const sp = { data:null, undo:null, busy:false };
@@ -1442,7 +1548,7 @@ function setRender(d) {
   sp.data = d;
   $('setNote').textContent = d.note || ''; $('setNote').hidden = !d.note;
   const ub = $('setUndo');
-  if (sp.undo) { ub.textContent = sp.undo.kind === 'cash' ? '取消剛才收' + sp.undo.name + '的現金' : '取消剛才' + sp.undo.name + '的已轉帳'; ub.hidden = false; } else { ub.hidden = true; }
+  if (sp.undo) { ub.textContent = sp.undo.kind === 'cash' ? '取消剛才收' + sp.undo.name + '的現金' : (sp.undo.kind === 'ns' ? '取消剛才' + sp.undo.name + '的客人沒來補貼' : '取消剛才' + sp.undo.name + '的已轉帳'); ub.hidden = false; } else { ub.hidden = true; }
   // 收現金
   const cb = $('setCash'); cb.textContent = '';
   if (!d.cash.length) { cb.appendChild(el('p', '沒有要收的現金。')); }
@@ -1450,9 +1556,11 @@ function setRender(d) {
     const card = el('div', null, 'card');
     card.appendChild(el('h3', g.label));
     card.appendChild(el('p', g.detail));
+    card.appendChild(el('p', g.claimText || ''));   // v1.19 B：「椰子說已交（12月6日 22:10）」或「椰子還沒說已交」
+    const act = el('div');
     const ok = el('button', '收到' + g.name + ' ' + money(g.total) + ' 元'); ok.type = 'button';
-    ok.addEventListener('click', function () { setAct({ action:'ownCash', unit:g.unitId, sig:g.sig }, ok); });
-    card.appendChild(ok);
+    ok.addEventListener('click', function () { ownAsk(card, act, ok, (g.claimWarn || '') + '確定已經收到' + g.name + '現金 ' + money(g.total) + ' 元了嗎？', function () { setAct({ action:'ownCash', unit:g.unitId, sig:g.sig }, null); }); });
+    act.appendChild(ok);
     const tg = el('button', g.name + '實收金額不一樣', 'secondary'); tg.type = 'button';
     const boxId = 'actBox' + g.unitId;
     tg.setAttribute('aria-expanded', 'false'); tg.setAttribute('aria-controls', boxId);
@@ -1463,11 +1571,12 @@ function setRender(d) {
     go.addEventListener('click', function () {
       const v = inp.value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[\s,，]/g, '').replace(/[元塊]$/, '');
       if (!/^\d{1,6}$/.test(v)) { fieldErr(inp, '實收金額請填數字，例如 1200。請回到「實際收到' + g.name + '多少元」欄修改。'); return; }   // 焦點留在錯誤訊息，報讀器會念
-      setAct({ action:'ownCash', unit:g.unitId, sig:g.sig, actual:v }, go);
+      ownAsk(card, act, go, (g.claimWarn || '') + '確定實際收到' + g.name + ' ' + v + ' 元（應收 ' + money(g.total) + ' 元）嗎？', function () { setAct({ action:'ownCash', unit:g.unitId, sig:g.sig, actual:v }, null); });
     });
     tg.addEventListener('click', function () { const open = box.hidden; box.hidden = !open; tg.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { inp.focus(); } });
     box.appendChild(lb); box.appendChild(inp); box.appendChild(go);
-    card.appendChild(tg); card.appendChild(box);
+    act.appendChild(tg); act.appendChild(box);
+    card.appendChild(act);
     cb.appendChild(card);
   });
   // 結算
@@ -1487,10 +1596,14 @@ function setRender(d) {
     card.appendChild(el('h3', g.label));
     if (g.notes && g.notes.length) { card.appendChild(el('p', '提醒：' + g.notes.join(''))); }
     if (g.canPay) {
+      const pact = el('div');
       const b = el('button', g.payable < 0 ? g.name + '已結清，要給店長 ' + money(-g.payable) + ' 元' : g.name + '已轉帳 ' + money(g.payable) + ' 元'); b.type = 'button';
-      b.addEventListener('click', function () { setAct({ action:'ownPay', unit:g.unitId, sig:g.sig }, b); });
-      card.appendChild(b);
+      b.addEventListener('click', function () {   // v1.19 B：先在卡片內確認
+        ownAsk(card, pact, b, g.payable < 0 ? '確定' + g.name + '已經給店長 ' + money(-g.payable) + ' 元了嗎？' : '確定已經轉 ' + money(g.payable) + ' 元給' + g.name + '了嗎？', function () { setAct({ action:'ownPay', unit:g.unitId, sig:g.sig }, null); });
+      });
+      pact.appendChild(b); card.appendChild(pact);
     }
+    if (!g.paid) { nsCardAdd(card, g, d); }   // v1.20：加客人沒來的補貼
     const dt = el('button', '看' + g.name + '的明細，可複製傳給師傅', 'secondary'); dt.type = 'button';   // v1.16 建議5：不用 details，和其他收合區一樣用按鈕
     const det = el('div'); det.id = 'det' + g.unitId; det.hidden = true;
     dt.setAttribute('aria-expanded', 'false'); dt.setAttribute('aria-controls', det.id);
@@ -1502,6 +1615,43 @@ function setRender(d) {
     det.appendChild(cp);
     card.appendChild(det);
     lb.appendChild(card);
+  });
+  ownRecentRender(d);
+  pxSetup(d);
+}
+// v1.19 B：卡片內確認。把原本的按鈕區 act 收起來，在它的位置出現一句確認句＋「確定」「還沒，先不記」；焦點移到確認句。
+// 只有按「確定」才呼叫後端；「還沒，先不記」回到原本的按鈕並把焦點還給剛才按的那顆。
+function ownAsk(card, act, trigger, sentence, onYes) {
+  const old = card.querySelector('.ownAsk'); if (old) { old.remove(); }
+  const box = el('div', null, 'ownAsk');
+  const q = el('p', sentence); q.tabIndex = -1;
+  const yes = el('button', '確定'); yes.type = 'button';
+  const no = el('button', '還沒，先不記', 'secondary'); no.type = 'button';
+  yes.addEventListener('click', function () { if (sp.busy) { return; } box.remove(); act.hidden = false; onYes(); });
+  no.addEventListener('click', function () { box.remove(); act.hidden = false; trigger.focus(); });
+  box.appendChild(q); box.appendChild(yes); box.appendChild(no);
+  act.hidden = true;
+  act.parentNode.insertBefore(box, act);
+  q.focus();
+}
+// v1.19 C：最近記錄（最近 14 天店長的收現金、已轉帳）。每筆一行字＋「取消這筆」（先確認一次）；不能取消的寫原因
+function ownRecentRender(d) {
+  const ul = $('setRecent'); ul.textContent = '';
+  const note = $('setRecentNote'), list = d.recent || [];
+  note.hidden = true; ul.hidden = list.length === 0;
+  if (d.recentErr) { note.textContent = '最近記錄暫時讀不到，請按下面的重新整理。'; note.hidden = false; }
+  else if (!list.length) { note.textContent = '最近 14 天還沒有收現金或轉帳的記錄。'; note.hidden = false; }
+  list.forEach(function (x) {
+    const li = el('li'); const row = el('div');
+    li.appendChild(el('p', x.text));
+    if (x.canUndo) {
+      const b = el('button', '取消這筆', 'secondary'); b.type = 'button'; b.setAttribute('aria-label', '取消這筆：' + x.text);
+      b.addEventListener('click', function () {
+        ownAsk(li, row, b, '確定要取消這筆嗎？' + x.text + '。取消後帳會改回之前的樣子。', function () { setAct({ action:'ownRecentUndo', kind:x.kind, unit:x.unit, stamp:x.stamp }, null); });
+      });
+      row.appendChild(b);
+    } else if (x.why) { row.appendChild(el('p', x.why, 'hint')); }
+    li.appendChild(row); ul.appendChild(li);
   });
 }
 async function setAct(payload, btn) {
@@ -1523,10 +1673,89 @@ async function setAct(payload, btn) {
 }
 async function setUndo() {
   const u = sp.undo; if (!u || sp.busy) { return; }
-  const payload = u.kind === 'cash' ? { action:'ownCashUndo', unit:u.unit, stamp:u.stamp, adj:u.adj } : { action:'ownPayUndo', unit:u.unit, stamp:u.stamp };
+  const payload = u.kind === 'cash' ? { action:'ownCashUndo', unit:u.unit, stamp:u.stamp, adj:u.adj } : (u.kind === 'ns' ? { action:'ownNsUndo', unit:u.unit, stamp:u.stamp, ymd:u.ymd, signed:u.signed } : { action:'ownPayUndo', unit:u.unit, stamp:u.stamp });
   sp.undo = null;
   await setAct(payload, $('setUndo'));
 }
+// ================= v1.20 店長代回報（前綴 px）與客人沒來的補貼（前綴 ns） =================
+// 補貼：每位還沒結的師傅卡片有「加客人沒來的補貼」收合區：選日期（目前顯示那週、今天以前）、填金額（1 到 nsMax 整數）→ 卡片內確認 → ownNs。
+//   成功後結果句念出、最上面出現「取消剛才…」；也會出現在最近記錄，可取消。
+// 代回報：「幫師傅回報」收合區第一次展開才向後端要師傅清單（ownPxUnits）；開啟後沿用今日回報畫面（pxSt.on），按鈕「回到店長核銷」回來。
+function nsDays(d) {   // 目前顯示那週、今天以前的日期（新→舊）
+  const out = []; let x = d.start;
+  while (x <= d.end && x <= d.today) { out.push(x); x = addDays(x, 1); }
+  return out.reverse();
+}
+function nsCardAdd(card, g, d) {
+  const days = nsDays(d); if (!days.length) { return; }
+  const tg = el('button', '加' + g.name + '客人沒來的補貼', 'secondary'); tg.type = 'button';
+  const boxId = 'nsBox' + g.unitId;
+  tg.setAttribute('aria-expanded', 'false'); tg.setAttribute('aria-controls', boxId);
+  const box = el('div'); box.id = boxId; box.hidden = true;
+  const dl = el('label', g.name + '客人沒來，哪一天'); dl.htmlFor = 'nsDate' + g.unitId;
+  const sel = el('select'); sel.id = 'nsDate' + g.unitId;
+  days.forEach(function (y) { const o = el('option', ymdText(y) + '（' + WD[parseYmd(y).getDay()].slice(2) + '）'); o.value = y; sel.appendChild(o); });
+  const al = el('label', '補貼金額（元，1 到 ' + (d.nsMax || 5000) + '）'); al.htmlFor = 'nsAmt' + g.unitId;
+  const inp = el('input'); inp.type = 'text'; inp.id = 'nsAmt' + g.unitId; inp.inputMode = 'numeric'; inp.autocomplete = 'off'; inp.maxLength = 6;
+  const go = el('button', '記下' + g.name + '的補貼'); go.type = 'button';
+  const act = el('div'); act.appendChild(go);
+  go.addEventListener('click', function () {
+    const v = inp.value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[\s,，]/g, '').replace(/[元塊]$/, '');
+    const max = d.nsMax || 5000;
+    if (!/^\d{1,4}$/.test(v) || Number(v) < 1 || Number(v) > max) { fieldErr(inp, '補貼金額要是 1 到 ' + max + ' 的整數。請回到「補貼金額」欄修改。'); return; }
+    ownAsk(box, act, go, '確定' + g.name + ymdText(sel.value) + '客人沒來，補貼 ' + Number(v) + ' 元，算進這週應付嗎？', function () { setAct({ action:'ownNs', unit:g.unitId, ymd:sel.value, amt:v }, null); });
+  });
+  tg.addEventListener('click', function () { const open = box.hidden; box.hidden = !open; tg.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { sel.focus(); } });
+  box.appendChild(dl); box.appendChild(sel); box.appendChild(al); box.appendChild(inp); box.appendChild(act);
+  card.appendChild(tg); card.appendChild(box);
+}
+function pxSetup(d) {   // 每次畫面重畫：日期範圍跟著後端的 proxyFrom；已載入過師傅清單就不重抓
+  $('pxHead').hidden = !d.proxyFrom;
+}
+async function pxToggleClick() {
+  const t = $('pxToggle'), open = t.getAttribute('aria-expanded') !== 'true';
+  rptSetOpen('pxToggle', 'pxBody', open);
+  if (!open || pxSt.loaded || sp.busy) { return; }
+  ownBusy(true, null, '');
+  const r = await pageApi({ action:'ownPxUnits' });
+  ownBusy(false);
+  if (!r.ok || !r.data) { rptSetOpen('pxToggle', 'pxBody', false); return showErr(r.msg || '師傅清單讀不到，請再按一次「幫師傅回報」。'); }
+  const us = $('pxUnit'); us.textContent = '';
+  const o0 = el('option', '請選一位師傅'); o0.value = ''; us.appendChild(o0);
+  r.data.units.forEach(function (u) { const o = el('option', u.name); o.value = u.id; us.appendChild(o); });
+  const ds = $('pxDate'); ds.textContent = '';
+  const o1 = el('option', '請選日期'); o1.value = ''; ds.appendChild(o1);
+  let y = r.data.today;
+  while (y >= r.data.from) {
+    const o = el('option', ymdText(y) + '（' + WD[parseYmd(y).getDay()].slice(2) + '）' + (y === r.data.today ? '，今天' : '')); o.value = y; ds.appendChild(o);
+    y = addDays(y, -1);
+  }
+  pxSt.loaded = true;
+  $('pxUnit').focus();
+}
+async function pxOpen() {
+  if (sp.busy) { return; }
+  const unit = $('pxUnit').value, date = $('pxDate').value;
+  if (!unit) { return fieldErr($('pxUnit'), '請先選一位師傅。請回到「哪一位師傅」欄選。'); }
+  if (!date) { return fieldErr($('pxDate'), '請先選日期。請回到「哪一天」欄選。'); }
+  clearErr(); pageDoneClear('setDone');
+  ownBusy(true, $('pxOpen'), '開啟中…');
+  const r = await pageApi({ action:'ownPxLoad', unit:unit, date:date });
+  ownBusy(false);
+  if (!r.ok || !r.data) { return showErr(r.msg || '開不起來，請再試一次。'); }
+  pxSt.on = true; pxSt.unit = unit; pxSt.date = date; pxSt.name = r.data.unitName || $('pxUnit').options[$('pxUnit').selectedIndex].text;
+  show('report'); rptDoneClear(); rptRender(r.data);
+  setTimeout(function () { if (r.data.notice) { rptDone(r.data.notice); } else { $('h1').focus(); } }, 60);
+}
+function pxGoBack() {
+  if (rp.busy) { return; }
+  pxSt.on = false; rptDoneClear(); clearErr();
+  $('h1').firstChild.nodeValue = '店長核銷';
+  loadSettle(sp.data ? sp.data.start : '', '已回到店長核銷。');
+}
+$('pxToggle').addEventListener('click', pxToggleClick);
+$('pxOpen').addEventListener('click', pxOpen);
+$('pxBack').addEventListener('click', pxGoBack);
 function copyText(text, name) {
   const done = function () { announce('已複製' + name + '的明細，可以到 LINE 貼給師傅。'); };
   const fallback = function () {
@@ -1541,7 +1770,10 @@ function copyText(text, name) {
 
 // ---------- 示範資料（假的） ----------
 const demoSet = (function () {
-  const st0 = { cash: [{ unitId:'11', name:'椰子', total:1200, count:2, items:[{ ymd:'2026-12-02', amount:600 }, { ymd:'2026-12-03', amount:600 }] }],
+  const st0 = { cash: [{ unitId:'11', name:'椰子', total:1200, count:2, claim:'12月6日 22:10', items:[{ ymd:'2026-12-02', amount:600 }, { ymd:'2026-12-03', amount:600 }] },
+      { unitId:'13', name:'雅婷', total:500, count:1, claim:'', items:[{ ymd:'2026-12-04', amount:500 }] }],
+    recent: [{ kind:'pay', unit:'21', name:'云云', stamp:'2026-12-06 22:26:00', text:'12月6日 22:26 已轉帳云云 2100 元', canUndo:true, why:'' },
+      { kind:'cash', unit:'12', name:'小花', stamp:'2026-12-05 20:00:00', text:'12月5日 20:00 收小花現金 500 元', canUndo:false, why:'這筆現金的日子已經結算，要取消請先取消那次已轉帳。' }], seq:0, claimUndo:null,
     people: [{ unitId:'11', name:'椰子', payable:3370, paid:false }, { unitId:'12', name:'小花', payable:-80, paid:false }, { unitId:'21', name:'云云', payable:2100, paid:true }] };
   return st0;
 })();
@@ -1549,9 +1781,10 @@ function demoSettleData(start) {
   const s = demoSet, hold = {};
   s.cash.forEach(function (g) { hold[g.unitId] = g.total; });
   const st1 = start === '2026-11-23' ? '2026-11-23' : '2026-11-30', en = st1 === '2026-11-23' ? '2026-11-29' : '2026-12-06';
-  return { today:'2026-12-06', start:st1, end:en, weekLabel: ymdText(st1) + '到' + ymdText(en), weekName: st1 === '2026-11-30' ? '本週' : '上週', note:'',
+  return { today:'2026-12-06', start:st1, end:en, weekLabel: ymdText(st1) + '到' + ymdText(en), weekName: st1 === '2026-11-30' ? '本週' : '上週', note:'', proxyFrom:'2026-11-30', nsMax:5000,
     weeks:[{ start:'2026-11-30', label:'本週（11月30日到12月6日）' }, { start:'2026-11-23', label:'上週（11月23日到11月29日）' }],
-    cash: s.cash.map(function (g) { return { unitId:g.unitId, name:g.name, total:g.total, count:g.count, sig:'demo', label:g.name + '，共 ' + g.total + ' 元，' + g.count + ' 天', detail:g.name + '現金共 ' + g.total + ' 元：' + g.items.map(function (it) { return ymdText(it.ymd) + ' ' + it.amount + ' 元'; }).join('、') + '。' }; }),
+    cash: s.cash.map(function (g) { return { unitId:g.unitId, name:g.name, total:g.total, count:g.count, sig:'demo', claimText: g.claim ? g.name + '說已交（' + g.claim + '）' : g.name + '還沒說已交', claimWarn: g.claim ? '' : g.name + '還沒說他交了。', claimAll: !!g.claim, label:g.name + '，共 ' + g.total + ' 元，' + g.count + ' 天', detail:g.name + '現金共 ' + g.total + ' 元：' + g.items.map(function (it) { return ymdText(it.ymd) + ' ' + it.amount + ' 元'; }).join('、') + '。' }; }),
+    recent: s.recent.map(function (x) { return { kind:x.kind, unit:x.unit, name:x.name, stamp:x.stamp, text:x.text, canUndo:x.canUndo, why:x.why }; }), recentErr:false,
     summary: st1 === '2026-11-23' ? '上週 這週都結完了。' : '本週 可結 ' + s.people.filter(function (p) { return !p.paid && !hold[p.unitId]; }).length + ' 位。',
     list: st1 === '2026-11-23' ? [] : s.people.map(function (p) {
       const h = hold[p.unitId] > 0;
@@ -1560,6 +1793,7 @@ function demoSettleData(start) {
         canPay: !h && !p.paid, paid: p.paid, hold: h, sig:'demo', payable:p.payable };
     }) };
 }
+function cfDemoRecentIndex(p) { let r = -1; demoSet.recent.forEach(function (x, i) { if (x.kind === p.kind && x.unit === String(p.unit) && x.stamp === p.stamp) { r = i; } }); return r; }
 function demoPageApi(p) {
   if (p.action === 'incLoad') {
     return { ok:true, data:{ name:'云云', today:'2026-12-06', isOwner:true, weeks:[
@@ -1570,7 +1804,50 @@ function demoPageApi(p) {
         adj:[{ ymd:'2026-12-03', label:'小費', amount:200, settled:false }, { ymd:'2026-12-03', label:'店長代付（午餐）', amount:-120, settled:false }],
         noShow:0, commission:1010, adjTotal:80, total:1090, settledTotal:0, openTotal:1090, sentDays:2, sticks:14, unsentDays:['2026-12-06'], unsentAdj:0, paid:{ count:0, amount:0, at:'' } },
       { key:'last', name:'上週', start:'2026-11-23', end:'2026-11-29', days:[], adj:[], noShow:0, commission:0, adjTotal:0, total:0, settledTotal:0, openTotal:0, sentDays:0, sticks:0, unsentDays:[], unsentAdj:0, paid:{ count:0, amount:0, at:'' } }],
-      older:{ days:0, amount:0, list:[] }, cash:{ total:600, items:[{ ymd:'2026-12-01', amount:600 }] } } };
+      older:{ days:0, amount:0, list:[] }, cash:{ total:600, items:[{ ymd:'2026-12-01', amount:600 }], claimN: demoSet.incClaimed ? 1 : 0, claimCount:1, claimAt: demoSet.incClaimed ? '12月6日 22:30' : '', unclaimed: demoSet.incClaimed ? 0 : 600, canClaim: !demoSet.incClaimed } } };
+  }
+  if (p.action === 'incClaim' || p.action === 'incClaimUndo') {
+    const was = !!demoSet.incClaimed;
+    if (p.action === 'incClaim') {
+      if (was) { return { ok:false, msg:'現在沒有可以記的：現金都已經交給店長，或你已經說過了。畫面已更新。', data: demoPageApi({ action:'incLoad' }).data }; }
+      demoSet.incClaimed = true;
+      return { ok:true, result:{ ok:true, msg:'已記：你說已把現金 600 元交給店長（1 天）。店長收到後會在核銷頁按「收到了」，那時才算收。', undo:{ stamp:'2026-12-06 22:30:00' }, data: demoPageApi({ action:'incLoad' }).data } };
+    }
+    demoSet.incClaimed = false;
+    return { ok:true, result:{ ok:true, msg:'已取消剛才那次，1 天改回「還沒說已交」。', undo:null, data: demoPageApi({ action:'incLoad' }).data } };
+  }
+  if (/^ownPx(Units|Load|Save|Pull)$/.test(p.action)) {   // v1.20 示範：代回報沿用今日回報的假資料
+    if (p.action === 'ownPxUnits') { return { ok:true, data:{ units:[{ id:'11', name:'椰子' }, { id:'12', name:'小花' }, { id:'14', name:'阿海' }], from:'2026-11-30', today:'2026-12-06' } }; }
+    const nm = ({ '11':'椰子', '12':'小花', '14':'阿海' })[p.unit]; if (!nm) { return { ok:false, msg:'找不到這位師傅，請重新整理。' }; }
+    const q = Object.assign({}, p, { action: ({ ownPxLoad:'rptLoad', ownPxSave:'rptSave', ownPxPull:'rptPull' })[p.action] });
+    const r = demoRptApi(q), tag = function (x) { if (x) { x.unit = p.unit; x.unitName = nm; } };
+    tag(r.data); if (r.result) { tag(r.result.data); if (p.submit) { r.result.msg = '已幫' + nm + '送出。現金要到上面「收現金」收。'; } }
+    return r;
+  }
+  if (p.action === 'ownNs') {
+    const g = demoSet.people.filter(function (x) { return x.unitId === p.unit; })[0], n = /^\d{1,4}$/.test(String(p.amt)) ? Number(p.amt) : 0;
+    if (!g || !(n >= 1 && n <= 5000)) { return { ok:false, msg:'補貼金額要是 1 到 5000 的整數。請回到金額欄修改。', data: demoSettleData(p.start) }; }
+    demoSet.seq += 1; g.payable += n;
+    const stamp = '2026-12-06 23:' + pad(10 + demoSet.seq) + ':00', text = '12月6日 23:' + pad(10 + demoSet.seq) + ' 記' + g.name + ymdText(p.ymd) + '客人沒來補貼 ' + n + ' 元';
+    demoSet.recent.unshift({ kind:'ns', unit:g.unitId, name:g.name, stamp:stamp, text:text, canUndo:true, why:'', _p:g, _n:n });
+    return { ok:true, result:{ ok:true, msg:'已記：' + g.name + ' ' + ymdText(p.ymd) + '客人沒來補貼 ' + n + ' 元，已算進這週應付。', undo:{ kind:'ns', unit:g.unitId, stamp:stamp, name:g.name, ymd:p.ymd, signed:n }, data: demoSettleData(p.start) } };
+  }
+  if (p.action === 'ownNsUndo') {
+    const i = demoSet.recent.map(function (x) { return x.kind === 'ns' && x.unit === String(p.unit) && x.stamp === p.stamp; }).indexOf(true);
+    if (i < 0) { return { ok:false, msg:'找不到剛才那筆補貼，可能已經取消過。畫面已更新。', data: demoSettleData(p.start) }; }
+    const x = demoSet.recent.splice(i, 1)[0]; x._p.payable -= x._n;
+    return { ok:true, result:{ ok:true, msg:'已取消剛才那筆客人沒來補貼。', undo:null, data: demoSettleData(p.start) } };
+  }
+  if (p.action === 'ownRecentUndo') {
+    const i = cfDemoRecentIndex(p);
+    if (i < 0) { return { ok:false, msg:'找不到這筆記錄，可能已經取消過。畫面已更新。', data: demoSettleData(p.start) }; }
+    const x = demoSet.recent[i];
+    if (!x.canUndo) { return { ok:false, msg:x.why, data: demoSettleData(p.start) }; }
+    demoSet.recent.splice(i, 1);
+    if (x._g) { demoSet.cash.push(x._g); }
+    if (x._q) { x._q.paid = false; }
+    if (x._p) { x._p.payable -= x._n; }
+    return { ok:true, result:{ ok:true, msg:'已取消「' + x.text + '」。', undo:null, data: demoSettleData(p.start) } };
   }
   if (p.action === 'ownLoad') { return { ok:true, data: demoSettleData(p.start) }; }
   const s = demoSet;
@@ -1579,15 +1856,190 @@ function demoPageApi(p) {
     if (!g) { return { ok:false, msg:'這位師傅已經沒有要收的現金了，可能剛才已經記過。畫面已更新。', data: demoSettleData(p.start) }; }
     s.cash = s.cash.filter(function (x) { return x !== g; }); s.lastCash = g;
     const act = p.actual === undefined ? g.total : Number(p.actual), dif = act - g.total;
+    s.seq += 1; s.recent.unshift({ kind:'cash', unit:g.unitId, name:g.name, stamp:'2026-12-06 21:' + pad(10 + s.seq) + ':00', text:'12月6日 21:' + pad(10 + s.seq) + ' 收' + g.name + '現金 ' + act + ' 元' + (dif ? '（應收 ' + g.total + ' 元）' : ''), canUndo:true, why:'', _g:g });
     return { ok:true, result:{ ok:true, msg: dif === 0 ? '已記：收到' + g.name + '現金 ' + act + ' 元。' : '已記：應收 ' + g.total + ' 元，實收 ' + act + ' 元，' + (dif < 0 ? '差 ' : '多 ') + Math.abs(dif) + ' 元，已記到加減項。', undo:{ kind:'cash', unit:g.unitId, stamp:'2026-12-06 21:00:00', adj:null, name:g.name }, data: demoSettleData(p.start) } };
   }
-  if (p.action === 'ownCashUndo') { if (s.lastCash) { s.cash.push(s.lastCash); s.lastCash = null; } return { ok:true, result:{ ok:true, msg:'已取消剛才那筆收現金，2 天改回未收。', undo:null, data: demoSettleData(p.start) } }; }
+  if (p.action === 'ownCashUndo') { if (s.lastCash) { s.recent = s.recent.filter(function (x) { return x._g !== s.lastCash; }); s.cash.push(s.lastCash); s.lastCash = null; } return { ok:true, result:{ ok:true, msg:'已取消剛才那筆收現金，2 天改回未收。', undo:null, data: demoSettleData(p.start) } }; }
   if (p.action === 'ownPay') {
     const q = s.people.filter(function (x) { return x.unitId === p.unit; })[0];
     q.paid = true;
+    s.seq += 1; s.recent.unshift({ kind:'pay', unit:q.unitId, name:q.name, stamp:'2026-12-06 22:' + pad(10 + s.seq) + ':00', text:'12月6日 22:' + pad(10 + s.seq) + (q.payable < 0 ? ' 記' + q.name + '結清，要給店長 ' + (-q.payable) + ' 元' : ' 已轉帳' + q.name + ' ' + q.payable + ' 元'), canUndo:true, why:'', _q:q });
     return { ok:true, result:{ ok:true, msg:'已記：' + q.name + (q.payable < 0 ? '結清，師傅要給店長 ' + (-q.payable) + ' 元。' : '已轉帳 ' + q.payable + ' 元。'), undo:{ kind:'pay', unit:q.unitId, stamp:'2026-12-06 21:01:00', name:q.name }, data: demoSettleData(p.start) } };
   }
-  if (p.action === 'ownPayUndo') { const q = s.people.filter(function (x) { return x.unitId === p.unit; })[0]; q.paid = false; return { ok:true, result:{ ok:true, msg:'已取消剛才的已轉帳，1 天和加減項 0 筆改回未結。', undo:null, data: demoSettleData(p.start) } }; }
+  if (p.action === 'ownPayUndo') { const q = s.people.filter(function (x) { return x.unitId === p.unit; })[0]; q.paid = false; s.recent = s.recent.filter(function (x) { return x._q !== q; }); return { ok:true, result:{ ok:true, msg:'已取消剛才的已轉帳，1 天和加減項 0 筆改回未結。', undo:null, data: demoSettleData(p.start) } }; }
+  return { ok:false, msg:'示範模式不支援。' };
+}
+
+// ================= v1.18 請假（?p=leave） =================
+// 開頁抓一次日期清單（lvLoad）→ 勾選（可多天）→ 下一步：每天念「店裡目前幾位上班、你請假後剩幾位」＋一段溫情話 → 確認請假（lvSave，伺服器重驗）。
+// 已請的假可取消（lvCancel，只有用這個功能請的、今天以後的）。函式與變數名一律加 lv 前綴（單檔全域，避免撞名）。
+// a11y：原生 checkbox／button；勾選框的 label 念完整一句（日期、上班時間、狀態）；錯誤只放在 err（焦點移過去念一次）並用 aria-invalid 關聯第一個勾選框；
+//       結果句放最上面的 h2、焦點移過去念一次（不用 aria-live 重複念）；處理中先用 live 念一句。
+const lvSt = { data:null, picks:[], busy:false, reqId:'', reqKey:'' };
+function lvApi(payload) { return api(payload, { timeout: payload.action === 'lvLoad' ? 30000 : 40000, slow:SLOW_MSG }); }
+function lvReqId(key) {   // 同一組日期、上次結果不確定時沿用同一個送出碼（伺服器就不會重複請）；日期換了就換新碼
+  if (lvSt.reqId && lvSt.reqKey === key) { return lvSt.reqId; }
+  lvSt.reqKey = key; lvSt.reqId = newRequestId().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+  if (lvSt.reqId.length < 8) { lvSt.reqId = 'lv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  return lvSt.reqId;
+}
+function lvReqClear() { lvSt.reqId = ''; lvSt.reqKey = ''; }
+function lvView(which) {   // 'pick'｜'confirm'：同一時間只顯示一塊，焦點移到那一塊的標題
+  $('lvPick').hidden = which !== 'pick'; $('lvConfirm').hidden = which !== 'confirm';
+  clearErr(); window.scrollTo(0, 0);
+  setTimeout(function () { $(which === 'pick' ? 'lvPickH' : 'lvConfirmH').focus(); }, 0);
+}
+function lvBusy(on, btn, label) {
+  lvSt.busy = on;
+  if (on) { announce('處理中，請稍候。'); }   // 按下的鈕停用後焦點會離開，先念一句
+  document.querySelectorAll('#s-leave button, #s-leave input').forEach(function (x) {
+    if (on) { x.dataset.was = x.disabled ? '1' : '0'; x.disabled = true; } else { x.disabled = x.dataset.was === '1'; }
+  });
+  if (on && btn) { btn.dataset.old = btn.textContent; btn.textContent = label; }
+  if (!on) { document.querySelectorAll('#s-leave button[data-old]').forEach(function (b) { b.textContent = b.dataset.old; delete b.dataset.old; }); }
+}
+function lvRender(d) {
+  lvSt.data = d;
+  const box = $('lvList'); box.textContent = '';
+  if (!d.days.length) { box.appendChild(el('p', '從今天到下個月底，你沒有排班的日子，不需要請假。')); }
+  let curMonth = '', ul = null, pickable = 0;
+  d.days.forEach(function (x) {
+    const mk = x.ymd.slice(0, 7);
+    if (mk !== curMonth) {   // 每個月一個小標題，方便報讀器用標題跳讀
+      curMonth = mk; box.appendChild(el('h3', Number(x.ymd.slice(5, 7)) + '月'));
+      ul = el('ul', null, 'grpList'); ul.setAttribute('role', 'list'); box.appendChild(ul);
+    }
+    const li = el('li');
+    const text = x.label + (x.time ? '，' + x.time : '') + '，' + x.text;
+    if (x.canPick) {
+      pickable++;
+      const l = el('label', null, 'chk'); l.htmlFor = 'lvC_' + x.ymd;
+      const i = el('input'); i.type = 'checkbox'; i.id = 'lvC_' + x.ymd; i.dataset.ymd = x.ymd;
+      l.appendChild(i); l.appendChild(document.createTextNode(text)); li.appendChild(l);
+    } else if (x.canCancel) {
+      li.appendChild(el('p', text));
+      const b = el('button', '取消' + x.label + '的請假', 'secondary'); b.type = 'button';
+      b.addEventListener('click', function () { lvCancel(x.ymd, b); });
+      li.appendChild(b);
+    } else { li.appendChild(el('p', text)); }
+    ul.appendChild(li);
+  });
+  $('lvNext').hidden = pickable === 0 && d.days.length === 0;
+}
+async function loadLeave(keepMsg) {
+  $('rptRetry').hidden = true;
+  const quiet = !$('s-leave').hidden && !!keepMsg;   // 重新整理或做完一件事後更新清單：留在原畫面
+  if (!quiet) { pageDoneClear('lvDone'); show('loading'); }
+  const r = await lvApi({ action:'lvLoad' });
+  if (!r.ok) {
+    if (quiet) { return { ok:false, msg:r.msg || '日期清單沒有更新成功，請按「重新整理」。' }; }
+    return rptFatal(r.msg || '無法載入，請稍後再試。');
+  }
+  if (!quiet) { show('leave'); lvView('pick'); }
+  lvRender(r.data);
+  return { ok:true };
+}
+function lvNext() {
+  if (lvSt.busy) { return; }
+  clearErr();
+  const picks = Array.prototype.map.call(document.querySelectorAll('#lvList input[type="checkbox"]:checked'), function (i) { return i.dataset.ymd; });
+  if (!picks.length) {
+    const first = document.querySelector('#lvList input[type="checkbox"]');
+    if (!first) { return showErr('目前沒有可以請假的日子。'); }
+    return fieldErr(first, '請先勾選要請假的日期，再按「下一步」。');   // 焦點在錯誤訊息，aria-invalid 指到第一個勾選框
+  }
+  lvSt.picks = picks;
+  pageDoneClear('lvDone');
+  const box = $('lvSentences'); box.textContent = '';
+  picks.forEach(function (ymd) {
+    const day = lvSt.data.days.filter(function (x) { return x.ymd === ymd; })[0];
+    box.appendChild(el('p', day && day.line ? day.line : ymdText(ymd) + '，這天店裡有幾位上班這次讀不到。'));
+  });
+  $('lvCare').textContent = lvSt.data.care;
+  lvView('confirm');
+}
+async function lvDo() {
+  if (lvSt.busy || !lvSt.picks.length) { return; }
+  const key = lvSt.picks.join(',');
+  lvBusy(true, $('lvDo'), '處理中，請稍候…');
+  const r = await lvApi({ action:'lvSave', reqId:lvReqId(key), dates:lvSt.picks });
+  lvBusy(false);
+  if (r.ok) { lvReqClear(); lvSt.picks = []; return lvAfter(r.result.msg); }
+  if (r.net) { return showErr('不確定有沒有請好。請再按一次「確認請假」，不會重複請假。'); }   // 沿用同一個送出碼
+  lvReqClear();
+  lvView('pick');   // 被拒（例如那天剛有客人預約）：回日期清單、更新畫面，再說明原因
+  const u = await loadLeave('x');
+  setTimeout(function () { showErr(r.msg + (u.ok ? '' : '（' + u.msg + '）')); }, 80);
+}
+async function lvCancel(ymd, btn) {
+  if (lvSt.busy) { return; }
+  lvBusy(true, btn, '處理中，請稍候…');
+  const r = await lvApi({ action:'lvCancel', reqId:lvReqId('c' + ymd), dates:[ymd] });
+  lvBusy(false);
+  if (r.ok) { lvReqClear(); return lvAfter(r.result.msg); }
+  if (r.net) { return showErr('不確定有沒有取消好。請再按一次「取消' + ymdText(ymd) + '的請假」，不會重複處理。'); }
+  lvReqClear();
+  const u = await loadLeave('x');
+  showErr(r.msg + (u.ok ? '' : '（' + u.msg + '）'));
+}
+async function lvAfter(msg) {   // 做完一件事：回到日期清單、更新清單，最上面放結果句並把焦點移過去
+  $('lvPick').hidden = false; $('lvConfirm').hidden = true; clearErr();
+  const u = await loadLeave('x');
+  pageDone('lvDone', msg + (u.ok ? '' : '日期清單沒有更新成功，請按「重新整理」。'));
+}
+async function lvReload() {
+  if (lvSt.busy) { return; }
+  lvBusy(true, $('lvReload'), '重新整理中…');
+  const u = await loadLeave('x');
+  lvBusy(false);
+  if (u.ok) { pageDone('lvDone', '已重新整理。'); } else { showErr(u.msg); }
+}
+$('lvNext').addEventListener('click', lvNext);
+$('lvDo').addEventListener('click', lvDo);
+$('lvBack').addEventListener('click', function () { if (!lvSt.busy) { lvView('pick'); } });
+$('lvReload').addEventListener('click', lvReload);
+
+// ---- 請假示範資料（?demo=1&p=leave）：示範帳號「云云」，每個星期日休；後天有 2 位客人預約（不能請） ----
+const lvDemo = { mine:{}, bookedAt:2 };
+function lvDemoRoster(ymd, me) {
+  const d = parseYmd(ymd).getDay(), names = ['水瓶', '椰子', '雅婷'];
+  if (d === 3) { names.splice(2, 1); }           // 星期三雅婷休
+  if (d === 5) { names.splice(1, 2); }           // 星期五只剩水瓶
+  if (d === 6) { names.length = 0; }             // 星期六只有云云
+  names.push(me); return names;
+}
+function lvDemoSentence(ymd) {
+  const label = (function () { const d = parseYmd(ymd); return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[d.getDay()].slice(2) + '）'; })();
+  const names = lvDemoRoster(ymd, '云云'), others = names.filter(function (n) { return n !== '云云'; });
+  const head = label + '店裡目前有 ' + names.length + ' 位上班：' + names.join('、') + '。';
+  return head + (others.length === 0 ? '你請假後，那天店裡沒有人上班。' : others.length === 1 ? '你請假後，那天店裡只剩' + others[0] + '一個人。' : '你請假後剩 ' + others.length + ' 位。');
+}
+function lvDemoData() {
+  const t = ymd(new Date()), days = [];
+  const d0 = parseYmd(t), end = ymd(new Date(d0.getFullYear(), d0.getMonth() + 2, 0, 12));
+  for (let s = t; s <= end; s = addDays(s, 1)) {
+    const wd = parseYmd(s).getDay(), d = parseYmd(s);
+    const label = (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[wd].slice(2) + '）';
+    if (lvDemo.mine[s]) { days.push({ ymd:s, label:label, state:'self', text:'已請假，可取消', canPick:false, canCancel:true, time:'上班 12:00 到 22:30' }); continue; }
+    if (wd === 0) { continue; }
+    if (s === addDays(t, lvDemo.bookedAt)) { days.push({ ymd:s, label:label, state:'booked', n:2, text:'這天有 2 位客人預約，請先聯絡店長取消客人預約後才能請假', canPick:false, canCancel:false, time:'上班 12:00 到 22:30' }); continue; }
+    days.push({ ymd:s, label:label, state:'ok', text:'可以請假', canPick:true, canCancel:false, time:'上班 12:00 到 22:30', line:lvDemoSentence(s) });
+  }
+  return { name:'云云', today:t, end:end, version:APP_VERSION, care:'店裡人手少的時候，如果能調整，大家都會很感謝你；真的需要休息，也請好好照顧自己。', days:days };
+}
+function lvDemoApi(p) {
+  if (p.action === 'lvLoad') { return { ok:true, data:lvDemoData() }; }
+  const cur = lvDemoData().days;
+  if (p.action === 'lvSave') {
+    const bad = (p.dates || []).filter(function (s) { return !cur.some(function (x) { return x.ymd === s && x.canPick; }); });
+    if (bad.length) { return { ok:false, msg:ymdText(bad[0]) + '這次請假沒有送出（已有客人預約，或不是可請假的日子）。' }; }
+    p.dates.forEach(function (s) { lvDemo.mine[s] = true; });
+    return { ok:true, result:{ ok:true, saved:true, dates:p.dates, failed:[], msg:'已請好 ' + p.dates.map(ymdText).join('、') + ' 的假。' } };
+  }
+  if (p.action === 'lvCancel') {
+    p.dates.forEach(function (s) { delete lvDemo.mine[s]; });
+    return { ok:true, result:{ ok:true, canceled:true, dates:p.dates, failed:[], msg:'已取消 ' + p.dates.map(ymdText).join('、') + ' 的請假，班表已恢復。' } };
+  }
   return { ok:false, msg:'示範模式不支援。' };
 }
 
