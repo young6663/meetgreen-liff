@@ -284,7 +284,8 @@ h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
 </main>
 
 <script>
-const APP_VERSION = 'v1.14';   // v1.14（12/06）：新增「我的收入」（?p=income）與「店長核銷」（?p=settle）網頁
+const APP_VERSION = 'v1.15';   // v1.15（12/06）：無障礙審查必修——核銷頁 setBusy 撞名蓋掉預約流程的（改名 ownBusy）、處理中先念一句、幫約對象改變的錯誤念得到
+// v1.14（12/06）：新增「我的收入」（?p=income）與「店長核銷」（?p=settle）網頁
 // 舊註記：   // v1.13（12/06）：回報網頁驗收必修——不確定時沿用送出碼、被拒保留勾選、失敗說明照實、存檔逾時 40 秒
 const LIFF_ID = '2012836667-NBXLYUkb';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOAKuMRDqFx7vUO5Yh6-nVIGKDNA64RVzhzEvuX0oAVWbHdDG8dyBhY7mfeX1EYx_5/exec';
@@ -411,7 +412,7 @@ function fillEvents() {
 function targetChanged() {   // 查詢時的對象和現在選的不一致：不送出，回首頁重來
   if (st.dateTarget !== null && st.dateTarget === tid()) { return false; }   // null＝還沒查過時段，也算不一致
   show('home');
-  showErr('幫約對象有改變，請重新選時段。');
+  setTimeout(function () { showErr('幫約對象有改變，請重新選時段。'); }, 50);   // v1.15：等 show() 把焦點給首頁標題之後再給錯誤訊息，報讀器才念得到原因
   return true;
 }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -1151,6 +1152,7 @@ function rptPayload(submit) {
 const RPT_BTNS = ['rptSubmit', 'rptSave', 'rptPull', 'rptNext', 'rptWalkAdd', 'rptAdjAdd', 'rptWalkToggle', 'rptAdjToggle'];
 function rptBusy(on, label, which) {   // 送出／儲存中：按鈕改文字並停用，輸入也先停用（回來時恢復原本的停用狀態）
   rp.busy = on;
+  if (on) { announce(label.replace('…', '') + '，請稍候。'); }   // v1.15：按鈕停用後焦點會離開，先念一句
   RPT_BTNS.forEach(function (id) { $(id).disabled = on; });
   document.querySelectorAll('#s-report input, #rptCashList button, #rptAdjList button').forEach(function (x) {
     if (on) { x.dataset.was = x.disabled ? '1' : '0'; x.disabled = true; } else { x.disabled = x.dataset.was === '1'; }
@@ -1408,9 +1410,9 @@ async function loadSettle(start, keepMsg) {
   $('rptRetry').hidden = true;
   const quiet = !$('s-settle').hidden;
   if (!quiet) { show('loading'); }
-  if (quiet) { setBusy(true, null, '載入中…'); }
+  if (quiet) { ownBusy(true, null, '載入中…'); }
   const r = await pageApi({ action:'ownLoad', start: start || (sp.data ? sp.data.start : '') });
-  if (quiet) { setBusy(false); }
+  if (quiet) { ownBusy(false); }
   if (!r.ok) {
     if (quiet) { return showErr(r.msg || '無法載入，請再按一次重新整理。'); }
     return rptFatal(r.msg || '無法載入，請稍後再試。');
@@ -1420,8 +1422,9 @@ async function loadSettle(start, keepMsg) {
   if (keepMsg === 'WEEK') { pageDone('setDone', '現在看' + r.data.weekName + '（' + r.data.weekLabel + '）。' + r.data.summary); }
   else if (keepMsg) { pageDone('setDone', keepMsg); } else if (!quiet) { focusH1(); } else { pageDone('setDone', '已重新整理。' + r.data.summary); }
 }
-function setBusy(on, btn, label) {
+function ownBusy(on, btn, label) {   // v1.15：原名 setBusy 和預約流程的 setBusy 撞名、把它蓋掉，改名
   sp.busy = on;
+  if (on) { announce('處理中，請稍候。'); }   // 按下的鈕會被停用、焦點離開，先念一句讓報讀器知道在處理
   document.querySelectorAll('#s-settle button, #s-settle input').forEach(function (x) {
     if (on) { x.dataset.was = x.disabled ? '1' : '0'; x.disabled = true; } else { x.disabled = x.dataset.was === '1'; }
   });
@@ -1493,9 +1496,9 @@ async function setAct(payload, btn) {
   if (sp.busy) { return; }
   payload.start = sp.data ? sp.data.start : '';
   clearErr(); pageDoneClear('setDone');
-  setBusy(true, btn, '處理中…');
+  ownBusy(true, btn, '處理中…');
   const r = await pageApi(payload);
-  setBusy(false);
+  ownBusy(false);
   if (r.ok && r.result) {
     sp.undo = r.result.undo || null;
     if (r.result.data) { setRender(r.result.data); }
