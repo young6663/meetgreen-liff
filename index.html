@@ -1062,7 +1062,7 @@ function resetAll() {
 // a11y：原生 checkbox／radio／select／input／button；同一句話只放一個報讀摸得到的位置（沒有 aria-live 重複念）；
 //   結果句放在畫面最上面的標題裡、焦點移過去念一次；裝飾箭頭是 aria-hidden 元素；不做焦點陷阱。
 // =====================================================================
-const rp = { claim:false, data:null, cashSel:{}, ownSel:{}, newWalk:[], newAdj:[], seq:0, reqId:'', uncertain:false, busy:false };
+const rp = { claim:false, data:null, cashSel:{}, cashBase:[], ownSel:{}, newWalk:[], newAdj:[], seq:0, reqId:'', uncertain:false, busy:false };
 const pxSt = { on:false, unit:'', date:'', name:'', loaded:false };   // v1.20 店長代回報模式：on 時今日回報畫面的三個動作改走 ownPx*，帶上師傅和日期
 function pxMap(payload) {
   const m = { rptLoad:'ownPxLoad', rptSave:'ownPxSave', rptPull:'ownPxPull' }, o = {};
@@ -1081,17 +1081,22 @@ function rptPayTxt(c) {   // v1.22：計時器／預約已回報的付款方式�
   if (c.pay === 'cash' || c.pay === 'mobile') { return '已回報：' + (c.pay === 'cash' ? '現金' : '行動支付') + (c.paySrc ? '（' + c.paySrc + '）' : ''); }
   return c.pay === '' ? '尚未回報付款方式' : '';
 }
+function rptPayNow(c, orig) {   // v1.22：勾選和開頁時（cashBase）不同 → 「這次改成：…」；改回原狀就恢復原句（同一個 label 內，不另念）
+  if (!orig) { return orig; }
+  const was = rp.cashBase.indexOf(c.id) >= 0, now = !!rp.cashSel[c.id];
+  return was === now ? orig : '這次改成：' + (now ? '現金' : '行動支付');
+}
 function rptCheck(text, checked, disabled, onChange, extra) {
   const l = document.createElement('label'); l.className = 'chk';
   const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!checked; i.disabled = !!disabled;
   i.addEventListener('change', function () { onChange(i.checked); });
-  l.appendChild(i);
+  l.appendChild(i); let note = null;
   if (extra) {   // v1.22：付款回報狀態放在同一個 label 裡（念勾選框名稱時一起念一次，不另設 aria-describedby 以免重複）
     const w = document.createElement('span'), a = document.createElement('span'), b = document.createElement('span');
     a.textContent = text; b.textContent = extra; b.className = 'rptpay'; a.style.display = b.style.display = 'block';
-    w.appendChild(a); w.appendChild(b); l.appendChild(w);
+    w.appendChild(a); w.appendChild(b); l.appendChild(w); note = b;
   } else { l.appendChild(document.createTextNode(text)); }
-  return { label:l, input:i };
+  return { label:l, input:i, note:note };
 }
 function rptDelBtn(text, onClick) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary'; b.textContent = text;
@@ -1140,7 +1145,9 @@ function rptFill() {
   $('rptStatus').textContent = d.status || ''; $('rptStatus').hidden = !d.status;
   const cl = $('rptCashList'); cl.textContent = '';
   d.clients.forEach(function (c) {
-    cl.appendChild(rptCheck(rptLabel(c), rp.cashSel[c.id], !edit, function (v) { rp.cashSel[c.id] = v; rptSums(); }, rptPayTxt(c)).label);
+    const orig = rptPayTxt(c), k = rptCheck(rptLabel(c), rp.cashSel[c.id], !edit, function (v) { rp.cashSel[c.id] = v; if (k.note) { k.note.textContent = rptPayNow(c, orig); } rptSums(); }, orig);
+    if (k.note) { k.note.textContent = rptPayNow(c, orig); }   // v1.22：重畫時（例如存檔失敗保留勾選）也照目前勾選顯示
+    cl.appendChild(k.label);
   });
   rp.newWalk.forEach(function (w) {
     const row = document.createElement('div'); row.className = 'rrow';
@@ -1197,8 +1204,8 @@ function rptKindShow() {   // 小費不用品項；代付、代墊要選品項�
 // 載入或存完：用後端傳來的資料重畫（這次新增還沒存的清掉）
 function rptRender(d) {
   rp.data = d; rp.newWalk = []; rp.newAdj = []; rp.reqId = ''; rp.uncertain = false;
-  rp.cashSel = {}; rp.ownSel = {}; rp.claim = !!(d.cash && d.cash.claimed);
-  d.clients.forEach(function (c) { rp.cashSel[c.id] = !!c.cash; rp.ownSel[c.id] = !!c.own; });
+  rp.cashSel = {}; rp.ownSel = {}; rp.claim = !!(d.cash && d.cash.claimed); rp.cashBase = [];
+  d.clients.forEach(function (c) { rp.cashSel[c.id] = !!c.cash; rp.ownSel[c.id] = !!c.own; if (c.cash) { rp.cashBase.push(c.id); } });   // v1.22 cashBase：這次讀到的已勾現金編號（存檔成功會用新 data 重畫，同步更新）
   rptFill();
 }
 // v1.13 驗收必修2：後端拒絕、但這天仍可編輯 → 保留師傅自己的勾選和還沒存的新增項，只拿掉後端已經沒有的那幾筆；回傳被拿掉的名稱
@@ -1211,6 +1218,9 @@ function rptMerge(d) {
     cashSel[c.id] = had ? !!rp.cashSel[c.id] : !!c.cash;
     ownSel[c.id] = c.canOwn ? (had ? !!rp.ownSel[c.id] : !!c.own) : false;
   });
+  const base = [];   // v1.22：cashBase 沿用師傅開頁時看到的（只有他真的改過的才算改）；新出現的編號用後端現況
+  d.clients.forEach(function (c) { if (Object.prototype.hasOwnProperty.call(rp.cashSel, c.id) ? rp.cashBase.indexOf(c.id) >= 0 : !!c.cash) { base.push(c.id); } });
+  rp.cashBase = base;
   rp.data = d; rp.cashSel = cashSel; rp.ownSel = ownSel; rp.reqId = ''; rp.uncertain = false;   // 後端明確拒絕＝什麼都沒寫，下次用新的送出碼
   rptFill();
   return gone;
@@ -1237,7 +1247,7 @@ async function loadReport() {
 function rptPayload(submit) {
   const d = rp.data, cash = [], own = [];
   d.clients.forEach(function (c) { if (rp.cashSel[c.id]) { cash.push(c.id); } if (c.canOwn && rp.ownSel[c.id]) { own.push(c.id); } });
-  return { action:'rptSave', date:d.ymd, cash:cash, own:own, walk:rp.newWalk.map(function (w) { return { svc:w.svc, cash:w.cash }; }),
+  return { action:'rptSave', date:d.ymd, cash:cash, cashBase:rp.cashBase.slice(), own:own, walk:rp.newWalk.map(function (w) { return { svc:w.svc, cash:w.cash }; }),
     adj:rp.newAdj.map(function (a) { return { kind:a.kind, item:a.item, amt:a.amt }; }), submit:!!submit };   // v1.21 不帶 claim＝帳本原本的「師傅說已交」不動
 }
 const RPT_BTNS = ['rptSubmit', 'rptSave', 'rptPull', 'rptNext', 'pxBack', 'rptWalkAdd', 'rptAdjAdd', 'rptWalkToggle', 'rptAdjToggle'];
