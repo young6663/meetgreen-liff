@@ -41,6 +41,7 @@ button:focus,input:focus,select:focus,textarea:focus{outline:4px solid #ffb300;o
 summary{font-size:21px;font-weight:bold;padding:14px 0;min-height:56px;cursor:pointer}
 summary:focus{outline:4px solid #ffb300;outline-offset:2px}
 .chk{display:flex;align-items:center;gap:12px;font-weight:bold;margin:16px 0 6px}
+.rptpay{font-weight:normal;font-size:18px;color:var(--muted)}
 .chk input{width:32px;height:32px;min-height:32px;flex:none;padding:0;accent-color:var(--primary)}
 h3.grp{margin:18px 0 4px;font-size:22px}
 h3.grp button{display:flex;align-items:center;gap:10px;text-align:left;background:var(--card);color:var(--fg);border:2px solid var(--border);margin:0}
@@ -316,7 +317,8 @@ h2.grp .arrow{flex:none;width:1.2em;color:var(--primary)}
 </main>
 
 <script>
-const APP_VERSION = 'v1.21';   // v1.21（12/07）：今日回報拿掉「現金已交給店長」勾選框（店長裁示：送出後後端會告訴師傅手上還有多少現金沒交）；送出不再帶 claim。
+const APP_VERSION = 'v1.22';   // v1.22（12/08）：今日回報每位客人加一句付款回報狀態（c.pay／c.paySrc，同 label 內）；勾選與送出不變。
+// v1.21（12/07）：今日回報拿掉「現金已交給店長」勾選框（店長裁示：送出後後端會告訴師傅手上還有多少現金沒交）；送出不再帶 claim。
 // v1.20 舊註解：   // v1.20（12/07）：店長核銷加「幫師傅回報」（店長代回報，函式前綴 px）與每位師傅「加客人沒來的補貼」（前綴 ns）；客人改顯示全名。
 // v1.19 舊註解：   // v1.19（12/07）：現金交付防呆——今日回報可勾「現金已交給店長」、我的收入「我已把現金交給店長」＋取消剛才；店長核銷「收到了／實收不一樣／已轉帳」先在卡片內確認、卡片寫「某某說已交」、頁尾「最近記錄」可取消；預約第一段 30 分鐘已在核心時間就隱藏「自帶客人」。
 // v1.18（12/07）：新增「請假」網頁（?p=leave）：選日期（可多天）→ 念店裡剩幾位上班＋溫情話 → 確認請假；已請的假可取消；示範 ?demo=1&p=leave。
@@ -1074,11 +1076,21 @@ function rptNum(n) { return String(Math.round(Number(n) * 100) / 100); }
 function rptLabel(c) { return c.walkin ? '沒預約 ' + c.svc : c.time + ' ' + c.svc + (c.who ? ' ' + c.who : ''); }
 function rptAdjShort(a) { return ({ tip:'小費', adv:'店長代付', paid:'代墊' })[a.kind] + (a.item ? ' ' + a.item : '') + ' ' + a.amt + ' 元'; }
 function rptAdjFull(a) { return ({ tip:'小費在店長那', adv:'店長代付', paid:'你幫店長代墊' })[a.kind] + (a.item ? ' ' + a.item : '') + ' ' + a.amt + ' 元'; }
-function rptCheck(text, checked, disabled, onChange) {
+function rptPayTxt(c) {   // v1.22：計時器／預約已回報的付款方式（c.pay 沒這個欄＝舊後端，不顯示）
+  if (typeof c.pay !== 'string') { return ''; }
+  if (c.pay === 'cash' || c.pay === 'mobile') { return '已回報：' + (c.pay === 'cash' ? '現金' : '行動支付') + (c.paySrc ? '（' + c.paySrc + '）' : ''); }
+  return c.pay === '' ? '尚未回報付款方式' : '';
+}
+function rptCheck(text, checked, disabled, onChange, extra) {
   const l = document.createElement('label'); l.className = 'chk';
   const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!checked; i.disabled = !!disabled;
   i.addEventListener('change', function () { onChange(i.checked); });
-  l.appendChild(i); l.appendChild(document.createTextNode(text));
+  l.appendChild(i);
+  if (extra) {   // v1.22：付款回報狀態放在同一個 label 裡（念勾選框名稱時一起念一次，不另設 aria-describedby 以免重複）
+    const w = document.createElement('span'), a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = text; b.textContent = extra; b.className = 'rptpay'; a.style.display = b.style.display = 'block';
+    w.appendChild(a); w.appendChild(b); l.appendChild(w);
+  } else { l.appendChild(document.createTextNode(text)); }
   return { label:l, input:i };
 }
 function rptDelBtn(text, onClick) {
@@ -1128,7 +1140,7 @@ function rptFill() {
   $('rptStatus').textContent = d.status || ''; $('rptStatus').hidden = !d.status;
   const cl = $('rptCashList'); cl.textContent = '';
   d.clients.forEach(function (c) {
-    cl.appendChild(rptCheck(rptLabel(c), rp.cashSel[c.id], !edit, function (v) { rp.cashSel[c.id] = v; rptSums(); }).label);
+    cl.appendChild(rptCheck(rptLabel(c), rp.cashSel[c.id], !edit, function (v) { rp.cashSel[c.id] = v; rptSums(); }, rptPayTxt(c)).label);
   });
   rp.newWalk.forEach(function (w) {
     const row = document.createElement('div'); row.className = 'rrow';
@@ -1308,7 +1320,7 @@ let demoRpt = null;
 const DEMO_RPT_SVC = [{ id:'3', name:'上身', min:60, sticks:5 }, { id:'5', name:'經絡深層', min:90, sticks:12 }, { id:'6', name:'暖心舒壓', min:60, sticks:6 }];
 function demoRptMake() {
   return { state:'edit', sentAt:'', cash:{ '102':true, '104':true, 'w1':true }, own:{ '104':true }, adj:[{ kind:'tip', item:'', amt:200 }], seq:1, clients:[
-    { id:'101', time:'10:00', svc:'上身', who:'王', sticks:5, canOwn:false }, { id:'102', time:'14:00', svc:'上身', who:'李', sticks:5, canOwn:true },
+    { id:'101', time:'10:00', svc:'上身', who:'王', sticks:5, canOwn:false, pay:'cash', paySrc:'計時器' }, { id:'102', time:'14:00', svc:'上身', who:'李', sticks:5, canOwn:true },
     { id:'103', time:'15:30', svc:'經絡深層', who:'陳', sticks:12, canOwn:true }, { id:'104', time:'17:00', svc:'暖心舒壓', who:'林', sticks:6, canOwn:true },
     { id:'105', time:'18:00', svc:'上身', who:'張', sticks:5, canOwn:true }, { id:'w1', time:'', svc:'上身', who:'', walkin:true, sticks:5, canOwn:false } ] };
 }
@@ -1318,7 +1330,7 @@ function demoRptView() {
   const clients = s.clients.map(function (c) {
     const own = !!s.own[c.id] && c.canOwn, on = !!s.cash[c.id];
     sticks += c.sticks; amt += c.sticks * (own ? 75 : 70); if (on) { cash += c.sticks * 100; } else { mob++; }
-    return { id:c.id, time:c.time, svc:c.svc, who:c.who, walkin:!!c.walkin, cash:on, cashAmt:c.sticks * 100, sticks:c.sticks, canOwn:c.canOwn, own:own };
+    return { id:c.id, time:c.time, svc:c.svc, who:c.who, walkin:!!c.walkin, cash:on, cashAmt:c.sticks * 100, sticks:c.sticks, canOwn:c.canOwn, own:own, pay:c.pay, paySrc:c.paySrc };   // v1.22 示範：pay 沒設＝像舊後端
   });
   const sent = s.state === 'sent';
   return { ymd:ymd(t), label:label, isToday:true, name:'云云', version:'v1.47', state:s.state, canEdit:!sent, canPull:sent, sentAt:s.sentAt, pending:'', canSubmit:!sent && clients.length > 0,
